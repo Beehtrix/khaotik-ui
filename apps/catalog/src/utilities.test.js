@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import utilities from '@khaos-machine/khaotik-ui/tokens/utilities.css?raw'
@@ -140,11 +140,25 @@ describe('tokens/utilities.css', () => {
     // to have no `__` descendant — not utilities. Everything else must ship a
     // rule. `pmark` joins them in #179: ProviderMark renders exactly one
     // element, so its block class can never acquire a descendant and will always
-    // look like a utility to this scan. `ui-button` joins for the same reason in
-    // #237: Button is one <button>, and its label is the host's snippet.
+    // look like a utility to this scan.
     // `ui-avatar` (one <span>) and `ui-form-sheet` (one <dialog> around the host's form) join
     // for the same reason with the Khaos Cloud backfill.
-    expect(undefinedByKit(orphans).sort()).toEqual(['labeled-pill', 'pill', 'pmark', 'ui-avatar', 'ui-button', 'ui-form-sheet'])
+    expect(undefinedByKit(orphans).sort()).toEqual(['labeled-pill', 'pill', 'pmark', 'ui-avatar', 'ui-form-sheet'])
+  })
+
+  it('U178-utility-guard distinguishes a literal Button root from its BEM label', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'khaotik-button-bem-'))
+    const fixture = join(dir, 'Fixture.svelte')
+    try {
+      writeFileSync(fixture, '<button class="ui-button not-a-real-utility">Go</button>\n')
+      expect(orphansIn(emittedClasses(dir)).sort()).toEqual(['not-a-real-utility', 'ui-button'])
+      writeFileSync(fixture, '<button class="ui-button not-a-real-utility"><span class="ui-button__label">Go</span></button>\n')
+      const orphans = orphansIn(emittedClasses(dir))
+      expect(orphans).toEqual(['not-a-real-utility'])
+      expect(undefinedByKit(orphans)).toEqual(['not-a-real-utility'])
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
   })
 
   // The red the case above cannot produce on its own: point the same machinery

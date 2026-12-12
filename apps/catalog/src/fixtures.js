@@ -312,6 +312,11 @@ import { createRawSnippet } from 'svelte'
 
 // Button's label is a snippet, so its examples pass one built from plain text.
 const buttonLabel = (text) => createRawSnippet(() => ({ render: () => `<span>${text}</span>` }))
+// D62/D74 illustrative layout stress; not a captured name/action. Join the committed
+// engine-v0/characters.json name strings, repeat, slice to 200; remove spaces for the second form.
+const buttonStressNames = engineCharacters.characters.map((character) => character.name).join(' ')
+const buttonStressSpaced = buttonStressNames.repeat(Math.ceil(200 / buttonStressNames.length)).slice(0, 200)
+const buttonStressWord = buttonStressSpaced.replace(/\s/g, '').repeat(200).slice(0, 200)
 
 // The desktop shell's fixtures (data-layer plan, Phase K). The Story preset of audit
 // §3.3, with the captured B4P characters and scenes in its panes so the panes carry
@@ -2940,6 +2945,8 @@ export const fixtures = [
     examples: [
       { label: 'Primary', props: { variant: 'primary', children: buttonLabel('Bind') } },
       { label: 'Secondary', props: { variant: 'secondary', children: buttonLabel('Leave unresolved') } },
+      { label: 'Primary wrap — illustrative layout stress; not a captured name/action', props: { variant: 'primary', wrap: true, icon: 'check', children: buttonLabel(escapeHtml(buttonStressSpaced)) } },
+      { label: 'Secondary unbroken wrap — illustrative layout stress; not a captured name/action', props: { variant: 'secondary', wrap: true, children: buttonLabel(escapeHtml(buttonStressWord)) } },
       { label: 'Text', props: { variant: 'text', children: buttonLabel('On-device Engines') } },
       { label: 'Tool', props: { variant: 'tool', icon: 'scissors', title: 'Split selected shot at playhead', children: buttonLabel('Split') } },
       { label: 'Icon', props: { variant: 'secondary', icon: 'arrow-clockwise', children: buttonLabel('Check again') } },

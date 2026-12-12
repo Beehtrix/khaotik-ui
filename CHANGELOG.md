@@ -18,6 +18,22 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.217.0] — 2026-12-12
+
+### Added
+
+- **Button:** optional `wrap` for primary and secondary actions (#178). Long
+  labels wrap within the available width, including unbroken words, with
+  start-aligned text and a leading icon aligned to the first line. Existing
+  markup, styles, focus and disabled behavior are unchanged without `wrap`;
+  tool and text variants ignore it. The catalog includes explicitly illustrative
+  200-character layout specimens derived from committed Engine name strings.
+
+### Changed
+
+- Includes the previously unreleased #174 work recorded under 0.216.0 below;
+  there is no intermediate 0.216.0 release.
+
 ## [0.216.0] — 2026-12-11
 
 ### Added

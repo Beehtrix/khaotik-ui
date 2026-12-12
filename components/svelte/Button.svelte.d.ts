@@ -9,6 +9,10 @@ declare const Button: import("svelte").Component<{
      */
     variant?: "primary" | "secondary" | "text" | "tool";
     /**
+     * Default false. Wraps primary/secondary labels within the available width, breaking long words and keeping a leading icon on the first line. No effect on tool or text.
+     */
+    wrap?: boolean;
+    /**
      * Tooltip for compact tools and unavailable-action explanations.
      */
     title?: string;
@@ -54,6 +58,10 @@ type Props = {
      * `primary` is the one amber action on a screen; `secondary` is every other action; `text` is the inline link look, only for navigation: opening or revealing another thing. An action that changes something is a button, never `text`, even inside a sentence.
      */
     variant?: "primary" | "secondary" | "text" | "tool";
+    /**
+     * Default false. Wraps primary/secondary labels within the available width, breaking long words and keeping a leading icon on the first line. No effect on tool or text.
+     */
+    wrap?: boolean;
     /**
      * Tooltip for compact tools and unavailable-action explanations.
      */

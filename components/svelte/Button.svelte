@@ -18,6 +18,7 @@
   /**
    * @typedef {Object} Props
    * @property {'primary'|'secondary'|'text'|'tool'} [variant] `primary` is the one amber action on a screen; `secondary` is every other action; `text` is the inline link look, only for navigation: opening or revealing another thing. An action that changes something is a button, never `text`, even inside a sentence.
+   * @property {boolean} [wrap] Default false. Wraps primary/secondary labels within the available width, breaking long words and keeping a leading icon on the first line. No effect on tool or text.
    * @property {string} [title] Tooltip for compact tools and unavailable-action explanations.
    * @property {boolean} [disabled] Renders `aria-disabled="true"`, stays focusable, and never calls `onclick`.
    * @property {string} [icon] Leading Phosphor glyph name (kebab-case), `aria-hidden`.
@@ -33,6 +34,7 @@
   /** @type {Props} */
   let {
     variant = 'secondary',
+    wrap = false,
     disabled = false,
     icon = '',
     title = undefined,
@@ -45,6 +47,8 @@
     children = undefined,
   } = $props()
 
+  const wraps = $derived(wrap && (variant === 'primary' || variant === 'secondary'))
+
   /** @param {MouseEvent} event */
   function activate(event) {
     if (disabled) {
@@ -54,6 +58,8 @@
     onclick?.(event)
   }
 </script>
+
+{#snippet wrappedLabel()}<span class="ui-button__label">{@render children?.()}</span>{/snippet}
 
 <svelte:element
   this={href ? 'a' : 'button'}
@@ -65,12 +71,13 @@
   {title}
   class="ui-button"
   data-variant={variant}
+  data-wrap={wraps ? '' : undefined}
   aria-disabled={disabled ? 'true' : undefined}
   aria-describedby={describedby}
   onclick={activate}
 >
   {#if icon}<Icon name={icon} />{/if}
-  {@render children?.()}
+  {@render (wraps ? wrappedLabel : children)?.()}
 </svelte:element>
 
 <style>
@@ -146,5 +153,23 @@
     background: var(--action-disabled);
     color: var(--action-on-disabled);
     border-color: var(--action-disabled);
+  }
+
+  .ui-button[data-wrap] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    align-items: baseline;
+  }
+
+  .ui-button__label {
+    min-width: 0;
+  }
+
+  .ui-button[data-wrap] :global(.ph) {
+    flex-shrink: 0;
   }
 </style>

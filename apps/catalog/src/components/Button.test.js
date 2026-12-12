@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/svelte'
 import { createRawSnippet } from 'svelte'
 import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import Button from '@khaos-machine/khaotik-ui/components/svelte/Button.svelte'
+import { fixtures } from '../fixtures.js'
 
 // #237 — the kit's Button, as specified in khaos-app's review-surface design
 // (`docs/design/review-surface-217.md`, §8). Its first caller is the review
@@ -193,6 +195,117 @@ describe('Button with href', () => {
     expect(link).toHaveAttribute('aria-disabled', 'true')
     expect(await fireEvent.click(link)).toBe(false)
     expect(onclick).not.toHaveBeenCalled()
+  })
+})
+
+// Captured at 2067092: the original 2474 style bytes and complete serialized DOM.
+const BASE_STYLE_HASH178 = '5badd23fb1d52bf3f21b170d5b1897bf783c68c9d6430b1125900872c72ef5ce'
+function baselineMarkup178(variant, href, icon) {
+  const tag = href ? 'a' : 'button'
+  return `<${tag} role="${href ? 'link' : 'button'}" ${href ? 'href="#local"' : 'type="button"'} title="Control" class="ui-button svelte-HASH" data-variant="${variant}" aria-describedby="hint178"><!---->${icon ? '<i aria-hidden="true" class="ph ph-check"></i>' : ''}<!----> <span>Go</span><!----></${tag}>`
+}
+const normalizedScope178 = (html) => html.replace(/svelte-[a-z0-9]+/g, 'svelte-HASH')
+const variants178 = /** @type {const} */ (['primary', 'secondary', 'text', 'tool'])
+const labels178 = ['Same as '.repeat(25).slice(0, 199) + 'Z', 'W'.repeat(200)]
+
+describe('#178 default compatibility', () => {
+  it('C178-default preserves every existing CSS rule body byte for byte', () => {
+    const original = SOURCE.slice(SOURCE.indexOf('<style>') + 7).slice(0, 2474)
+    expect(createHash('sha256').update(original).digest('hex')).toBe(BASE_STYLE_HASH178)
+  })
+
+  it('C178-default preserves serialized DOM, including comments, on every excluded path', () => {
+    for (const variant of variants178) for (const href of [undefined, '#local']) for (const icon of ['', 'check']) {
+      const key = `${variant}-${!!href}-${!!icon}`
+      for (const wrap of [undefined, false, ...(variant === 'tool' || variant === 'text' ? [true] : [])]) {
+        const { container, unmount } = render(Button, { props: { variant, href, icon, wrap, title: 'Control', describedby: 'hint178', children: label('Go') } })
+        const html = normalizedScope178(container.firstElementChild.outerHTML)
+        expect(html, `${key}, wrap=${wrap}`).toBe(baselineMarkup178(variant, href, icon))
+        unmount()
+      }
+    }
+  })
+})
+
+describe('#178 opt-in primary/secondary wrapping', () => {
+  it.each(variants178)('U178-marker gates %s and follows prop changes without stale wrappers', async (variant) => {
+    const { container, rerender } = render(Button, { props: { variant, children: label('Go') } })
+    const button = () => container.firstElementChild
+    const original = normalizedScope178(button().outerHTML)
+    expect(button()).not.toHaveAttribute('data-wrap')
+    await rerender({ wrap: true })
+    const effective = variant === 'primary' || variant === 'secondary'
+    expect(button().hasAttribute('data-wrap')).toBe(effective)
+    expect(button().querySelectorAll('.ui-button__label')).toHaveLength(effective ? 1 : 0)
+    if (!effective) expect(normalizedScope178(button().outerHTML)).toBe(original)
+    await rerender({ wrap: false })
+    expect(normalizedScope178(button().outerHTML)).toBe(original)
+    await rerender({ wrap: true, variant: 'tool' })
+    expect(button()).not.toHaveAttribute('data-wrap')
+    expect(button().querySelector('.ui-button__label')).toBeNull()
+    await rerender({ variant: 'text' })
+    expect(button()).not.toHaveAttribute('data-wrap')
+    await rerender({ variant: 'secondary' })
+    expect(button()).toHaveAttribute('data-wrap')
+  })
+
+  it('S178-wrap-rules owns the cap, breaking and first-line shrink protections', () => {
+    const outer = ruleBody('.ui-button[data-wrap] {')
+    for (const declaration of [/white-space:\s*normal;/, /overflow-wrap:\s*anywhere;/, /text-align:\s*start;/, /max-width:\s*100%;/, /min-width:\s*0;/, /box-sizing:\s*border-box;/, /align-items:\s*baseline;/]) expect(outer).toMatch(declaration)
+    expect(ruleBody('.ui-button__label {')).toMatch(/min-width:\s*0;/)
+    expect(ruleBody('.ui-button[data-wrap] :global(.ph) {')).toMatch(/flex-shrink:\s*0;/)
+    expect(SOURCE).not.toMatch(/(?:line-clamp|text-overflow:\s*ellipsis)/)
+  })
+
+  for (const variant of /** @type {const} */ (['primary', 'secondary'])) for (const text of labels178) for (const href of [undefined, '#local']) {
+    it(`A178-name preserves the complete ${variant} ${href ? 'link' : 'button'} ${text.includes(' ') ? 'spaced' : 'unbroken'} label and hint`, () => {
+      expect(text).toHaveLength(200)
+      render(Button, { props: { variant, wrap: true, icon: 'check', href, describedby: 'hint178', children: label(text) } })
+      const control = screen.getByRole(href ? 'link' : 'button', { name: text })
+      expect(control).toHaveAttribute('aria-describedby', 'hint178')
+      expect(control.querySelector('.ph')).toHaveAttribute('aria-hidden', 'true')
+      expect(control).toHaveAttribute('data-wrap')
+    })
+  }
+
+  it.each([undefined, '#local'])('B178-activation preserves wrapped disabled click/key replay/submit and href (%s)', async (href) => {
+    const onclick = vi.fn(), onsubmit = vi.fn((e) => e.preventDefault())
+    const form = document.createElement('form')
+    form.addEventListener('submit', onsubmit)
+    document.body.append(form)
+    const { unmount } = render(Button, { target: form, props: { wrap: true, disabled: true, href, type: 'submit', onclick, describedby: 'hint178', children: label('Save') } })
+    const control = screen.getByRole(href ? 'link' : 'button', { name: 'Save' })
+    control.focus()
+    expect(control).toHaveFocus()
+    expect(control).not.toHaveAttribute('disabled')
+    expect(control).toHaveAttribute('aria-disabled', 'true')
+    for (const key of ['Enter', ' ']) { await fireEvent.keyDown(control, { key }); await fireEvent.keyUp(control, { key }); expect(await fireEvent.click(control)).toBe(false) }
+    expect(onclick).not.toHaveBeenCalled()
+    expect(onsubmit).not.toHaveBeenCalled()
+    if (href) expect(control).toHaveAttribute('href', href)
+    unmount(); form.remove()
+  })
+
+  it('B178-activation reports a wrapped enabled activation once', async () => {
+    const onclick = vi.fn()
+    render(Button, { props: { wrap: true, onclick, children: label('Go') } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+    expect(onclick).toHaveBeenCalledOnce()
+  })
+
+  it('T178-api-fixture documents the only new optional prop and both generated declaration shapes', () => {
+    expect(SOURCE).toMatch(/@property \{boolean\} \[wrap\]/)
+    expect(SOURCE).toMatch(/wrap = false/)
+    const declaration = readFileSync(join(process.cwd(), '../../components/svelte/Button.svelte.d.ts'), 'utf8')
+    expect(declaration.match(/wrap\??: boolean/g)).toHaveLength(2)
+    const samples = fixtures.find((f) => f.id === 'button').examples.filter((e) => e.props.wrap)
+    expect(samples.length).toBeGreaterThanOrEqual(2)
+    for (const sample of samples) {
+      expect(sample.label).toContain('illustrative layout stress; not a captured name/action')
+      const { container, unmount } = render(Button, { props: sample.props })
+      expect(container.querySelector('.ui-button__label').textContent).toHaveLength(200)
+      unmount()
+    }
   })
 })
 
