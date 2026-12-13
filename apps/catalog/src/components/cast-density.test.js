@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import DataTable from '@khaos-machine/khaotik-ui/components/svelte/DataTable.svelte'
@@ -31,7 +31,7 @@ describe('C1 effective geometry (#174)', () => {
     body.scrollTop = 100 * h
     await fireEvent.scroll(body)
     expect(container.querySelector('[data-item]')).toHaveAttribute('data-item', '100')
-    expect(container.querySelector('.table__window')).toHaveStyle({ transform: `translateY(${100 * h}px)` })
+    expect(container.querySelector('[data-item="100"]')).toHaveStyle({ top: `${100 * h}px` })
     await fireEvent.keyDown(screen.getByRole('grid'), { key: 'PageDown' })
     expect(onselect).toHaveBeenLastCalledWith(String(Math.floor(320 / h) - 1))
     expect(container.querySelector('[data-pinned]')).toHaveAttribute('aria-rowindex', '1')
@@ -63,6 +63,68 @@ describe('C1 effective geometry (#174)', () => {
     const { container } = render(DataTable, { props: { rows, columns, viewportHeight: 320, wrap: true, overscan: 0 } })
     expect(container.querySelector('.table__spacer')).toHaveStyle({ height: '32000px' })
     expect(container.querySelectorAll('[data-item]')).toHaveLength(10)
+  })
+
+  it.each([
+    { coarse: false, rowHeight: 24, h: 24, wrap: false, subtitle: false },
+    { coarse: true, rowHeight: 24, h: 32, wrap: false, subtitle: false },
+    { coarse: true, rowHeight: 48, h: 48, wrap: false, subtitle: false },
+    { coarse: true, rowHeight: 24, h: 32, wrap: true, subtitle: false },
+    { coarse: false, rowHeight: 24, h: 24, wrap: false, subtitle: true },
+  ])('current uses effective fixed/estimated geometry without focusing: %j (#186)', async ({ coarse, rowHeight, h, wrap, subtitle }) => {
+    pointer(coarse)
+    const onselect = vi.fn()
+    const { container, rerender } = render(DataTable, { props: {
+      rows, columns: subtitle ? [{ ...columns[0], subtitle: (row) => row.name }] : columns,
+      rowHeight, wrap, selected: '0', onselect, viewportHeight: 320, overscan: 0,
+    } })
+    const focused = document.activeElement
+    const body = container.querySelector('[data-body]')
+    await rerender({ current: '800' })
+    const current = container.querySelector('[data-ui-id="table.row.800"]')
+    expect(current).toHaveAttribute('aria-current', 'true')
+    expect(current).toHaveAttribute('aria-rowindex', '802')
+    expect(body.scrollTop).toBe(801 * h - 320)
+    expect(document.activeElement).toBe(focused)
+    expect(container.querySelectorAll('[data-item]').length).toBeLessThanOrEqual(Math.ceil(320 / h) + 1)
+    expect(container.querySelector('.table__spacer')).toHaveStyle({ height: `${1000 * h}px` })
+    await rerender({ current: '100' })
+    expect(body.scrollTop).toBe(100 * h)
+    expect(container.querySelector('[data-ui-id="table.row.100"]')).toHaveAttribute('aria-current', 'true')
+    expect(document.activeElement).toBe(focused)
+    expect(onselect).not.toHaveBeenCalled()
+  })
+
+  it.each(['wrap', 'subtitle'])('keeps current in the window after initial %s measurements settle (#186)', async (mode) => {
+    pointer(false)
+    const observers = new Map()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) { this.callback = callback }
+      observe(node) { observers.set(node, this.callback) }
+      unobserve(node) { observers.delete(node) }
+      disconnect() {}
+    })
+    const size = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(48)
+    try {
+      const { container, rerender } = render(DataTable, { props: {
+        rows, columns: mode === 'subtitle' ? [{ ...columns[0], subtitle: row => row.name }] : columns,
+        wrap: mode === 'wrap', selected: '0', viewportHeight: 96, overscan: 0,
+      } })
+      await rerender({ current: '800' })
+      const body = container.querySelector('[data-body]')
+      const initial = body.scrollTop
+      for (const [node, notify] of observers) if (node.isConnected && node.hasAttribute('data-item')) notify([])
+      await waitFor(() => expect(body.scrollTop).toBeGreaterThan(initial))
+      expect(container.querySelector('[data-ui-id="table.row.800"]')).toHaveAttribute('aria-current', 'true')
+      await new Promise(resolve => setTimeout(resolve, 100))
+      body.scrollTop = 0
+      await fireEvent.scroll(body)
+      await rerender({ label: 'Unchanged current' })
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(body.scrollTop).toBe(0)
+    } finally {
+      size.mockRestore()
+    }
   })
 
   it('PropertyRow keeps fine minimum24 and has a coarse minimum32 rule', () => {

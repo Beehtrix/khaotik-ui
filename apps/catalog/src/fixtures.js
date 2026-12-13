@@ -3738,6 +3738,9 @@ export const fixtures = [
     examples: [
       { label: 'B4P lines', props: { rows: dialoguesData, columns: dialogueColumns, rowKey: (d) => d.element_id, label: 'Lines', selected: dialoguesData[3]?.element_id ?? '', viewportHeight: 480 } },
       { label: 'Grouped by scene', props: { rows: dialoguesData, columns: dialogueColumns, rowKey: (d) => d.element_id, label: 'Lines by scene', groupBy: (d) => d.scene_slugline, viewportHeight: 480 } },
+      // ILLUSTRATIVE (D62/D74): host current/selection identities over captured lines; no playback or write.
+      { label: 'Current distinct from selection (illustrative)', props: { rows: dialoguesData, columns: dialogueColumns, rowKey: (d) => d.element_id, label: 'Current and selected lines', selected: dialoguesData[3]?.element_id ?? '', current: dialoguesData[6]?.element_id, viewportHeight: 480 } },
+      { label: 'Current follows offscreen, wrapped and grouped (illustrative)', props: { rows: dialoguesData, columns: dialogueColumns, rowKey: (d) => d.element_id, label: 'Current line by scene', selected: dialoguesData[3]?.element_id ?? '', current: dialoguesData.at(-1)?.element_id, groupBy: (d) => d.scene_slugline, wrap: true, overscan: 0, viewportHeight: 480 } },
       // ILLUSTRATIVE (D62/D74): captured lines, with a host-pending mark and an optional Scene column; no read or playback is performed.
       { label: 'Pending row, Space callback and optional Scene', props: { rows: dialoguesData, columns: dialogueColumns.map((c) => ({ ...c, ...(c.key === 'scene' ? { priority: 1 } : {}) })), rowKey: (d) => d.element_id, label: 'Lines with optional Scene', selected: dialoguesData[0]?.element_id ?? '', busy: (d) => d.element_id === dialoguesData[0]?.element_id, onspace: () => {}, viewportHeight: 480 } },
       { label: 'Empty', props: { rows: [], columns: dialogueColumns, label: 'Objects', empty: 'No objects in this story.', viewportHeight: 120 } },

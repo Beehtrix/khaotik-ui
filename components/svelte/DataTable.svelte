@@ -2,20 +2,20 @@
   // DataTable — the desktop collection (data-layer plan K5; audit §2 item 2, §3.1
   // principle 5, §3.16, §4.1).
   //
-  // Virtualised: only the rows in the viewport plus `overscan` on each side are in the
+  // Virtualised: viewport rows plus `overscan` and the one focused body row are in the
   // DOM (lib/table.js `rowWindow`), while `aria-rowcount` and `aria-rowindex` stay true
   // to the whole set. Review rendered 1,912 rows and 151,287px of DOM before this.
   //
   // One persistent selection, owned by the host: a click, ↑ ↓ PageUp PageDown Home End
   // and type-ahead ASK for a row through `onselect`; Return asks to open it. The grid is
-  // one tab stop, the selected row (roving tabindex). Selection is neutral; gold is never
+  // one collection entry: the mounted roving row, otherwise the grid. Selection is neutral; gold is never
   // the selection (audit §3.1 principle 11).
   //
   // Fixed rows use the effective height (fine 24px, coarse at least 32px, C1), making
   // the window a pure function of the scroll offset. With `wrap`, a long cell wraps:
   // each rendered row is measured; unseen rows use the same effective estimate,
   // and the window is found over the running offsets (lib/table.js `offsetWindow`).
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import Button from './Button.svelte'
   import Icon from './Icon.svelte'
@@ -32,6 +32,7 @@
    * @property {(row: any) => string} [rowKey] A row's stable id; the selection and the `data-ui-id` use it.
    * @property {string} [label] The grid's accessible name.
    * @property {string} [selected] The selected row's id.
+   * @property {string} [current] The current row's id, independent of selection and focus. Changes scroll it into view without taking focus; absent, unknown or filtered ids draw no mark.
    * @property {(id: string) => void} [onselect] Asked with a row's id.
    * @property {(id: string) => void} [onopen] Asked with the selected row's id on Return or double-click.
    * @property {(id: string) => void} [onspace] Asked with the visible selected row's id on unmodified Space. Opts cell controls out of Tab: the host must provide their row keyboard action. Without it, native cell focus is preserved. No playback or write is performed here.
@@ -60,6 +61,7 @@
     rowKey = (row) => String(row?.id ?? ''),
     label = '',
     selected = '',
+    current = undefined,
     onselect = undefined,
     onopen = undefined,
     onspace = undefined,
@@ -162,12 +164,21 @@
     const item = items[i]
     return item?.kind === 'row' ? rowKey(item.row) : ''
   }
+  let focusedKey = $state('')
+  const focusedItem = $derived(focusedKey ? keys.indexOf(focusedKey) : -1)
+  const mounted = $derived.by(() => {
+    const indices = Array.from({ length: win.end - win.start }, (_, n) => win.start + n)
+    if (focusedItem >= 0 && !indices.includes(focusedItem)) indices.push(focusedItem)
+    return indices.sort((a, b) => a - b)
+  })
   const selectedItem = $derived(selected === '' ? -1 : items.findIndex((item) => item.kind === 'row' && rowKey(item.row) === selected))
   /** The selected pinned row's index, or -1. */
   const pinnedAt = $derived(selected === '' ? -1 : pinned.findIndex((row) => rowKey(row) === selected))
-  const tabStop = $derived(selectedItem >= 0 ? selectedItem : pinnedAt >= 0 ? -1 : (rowItems[0] ?? -1))
-  /** The grid itself takes Tab only when no row can. */
-  const gridTabStop = $derived(tabStop < 0 && pinnedAt < 0 && pinned.length === 0)
+  const intendedTabStop = $derived(pinnedAt >= 0 ? -1 : selectedItem >= 0 ? selectedItem : (rowItems[0] ?? -1))
+  const tabStop = $derived(mounted.includes(intendedTabStop) ? intendedTabStop : -1)
+  const pinnedTabStop = $derived(pinnedAt >= 0 ? pinnedAt : intendedTabStop < 0 && pinned.length ? 0 : -1)
+  /** An unmounted roving row must not make the collection unreachable after focus leaves. */
+  const gridTabStop = $derived(tabStop < 0 && pinnedTabStop < 0)
 
   /** @param {TableColumn} col */
   function ariaSort(col) {
@@ -183,13 +194,45 @@
     onsort?.(next)
   }
 
-  /** Scroll item `i` into view and focus its row once it is rendered. @param {number} i */
-  async function reveal(i) {
+  /** Scroll only: current following must never focus or select. @param {number} i */
+  function scrollIntoView(i) {
     const top = topOf(i)
     const bottom = offsets ? topOf(i + 1) : top + effectiveRowHeight
     if (top < scrollTop) scrollTop = top
     else if (bottom > scrollTop + height) scrollTop = Math.max(0, bottom - height)
     if (scroller) scroller.scrollTop = scrollTop
+  }
+
+  /** Follow through the initial wrapped-row measurements, then leave user scrolling alone. @param {number} i @param {string} id */
+  async function followCurrent(i, id) {
+    const model = items
+    scrollIntoView(i)
+    if (!variableRows) return
+    let before
+    do {
+      before = offsets
+      await tick()
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      if (current !== id || items !== model || !scroller?.isConnected) return
+      scrollIntoView(i)
+    } while (before !== offsets || flush)
+  }
+
+  let lastCurrent = /** @type {string | undefined} */ (undefined)
+  $effect(() => {
+    const id = current
+    if (id === lastCurrent) return
+    lastCurrent = id
+    untrack(() => {
+      if (!id || pinned.some((row) => rowKey(row) === id)) return
+      const i = items.findIndex((item) => item.kind === 'row' && rowKey(item.row) === id)
+      if (i >= 0) void followCurrent(i, id)
+    })
+  })
+
+  /** Scroll item `i` into view and focus its row once it is rendered. @param {number} i */
+  async function reveal(i) {
+    scrollIntoView(i)
     await tick()
     const row = scroller?.querySelector(`[data-item="${i}"]`)
     row?.focus?.()
@@ -367,6 +410,17 @@
   bind:clientWidth={width}
   tabindex={gridTabStop ? 0 : -1}
   bind:this={grid}
+  onfocusin={(e) => {
+    const row = e.target instanceof Element ? e.target.closest('[data-item]') : null
+    focusedKey = row ? itemKey(Number(row.getAttribute('data-item'))) : ''
+  }}
+  onfocusout={(e) => {
+    // Native Tab checkpoints microtasks before focusin; relatedTarget already names an internal transfer.
+    if (e.relatedTarget instanceof Node && grid?.contains(e.relatedTarget)) return
+    queueMicrotask(() => {
+      if (!grid?.contains(grid.ownerDocument.activeElement)) focusedKey = ''
+    })
+  }}
   onkeydown={key}>
   {#if pinned.length}
     <div class="table__pinned" role="rowgroup" bind:this={pinnedRows}>
@@ -380,7 +434,8 @@
           aria-rowindex={k + 1}
           aria-busy={busy?.(row) || undefined}
           aria-selected={selected !== '' && id === selected}
-          tabindex={pinnedAt === k || (pinnedAt < 0 && tabStop < 0 && k === 0) ? 0 : -1}
+          aria-current={current && id === current ? 'true' : undefined}
+          tabindex={pinnedTabStop === k ? 0 : -1}
           data-pinned={k}
           data-ui-id="{uiId}.row.{id}"
           onclick={() => {
@@ -414,6 +469,7 @@
     role="rowgroup"
     data-body
     data-scroller
+    tabindex="-1"
     bind:this={scroller}
     bind:clientHeight={measured}
     style:height={viewportHeight > 0 ? `${viewportHeight}px` : undefined}
@@ -431,11 +487,11 @@
       <p class="table__empty">{empty}</p>
     {:else}
       <div class="table__spacer" style:height="{total}px">
-        <div class="table__window" style:transform="translateY({topOf(win.start)}px)">
-          {#each items.slice(win.start, win.end) as item, j (itemKey(win.start + j))}
-            {@const i = win.start + j}
+        <div class="table__window">
+          {#each mounted as i (itemKey(i))}
+            {@const item = items[i]}
             {#if item.kind === 'group'}
-              <div class="table__row table__group" use:measure={itemKey(i)} role="row" aria-rowindex={pinned.length + i + 2} data-ui-id="{uiId}.group.{item.key}">
+              <div class="table__row table__group" style:top="{topOf(i)}px" use:measure={itemKey(i)} role="row" aria-rowindex={pinned.length + i + 2} data-ui-id="{uiId}.group.{item.key}">
                 <div class="table__cell table__group-cell" role="gridcell" aria-colspan={fitted.length}>
                   <span>{item.label}</span> <span class="table__count">{item.count}</span>
                 </div>
@@ -447,12 +503,14 @@
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div
                 class="table__row table__data"
+                style:top="{topOf(i)}px"
                 use:measure={itemKey(i)}
                 class:table__data--selected={selected !== '' && id === selected}
                 role="row"
                 aria-rowindex={pinned.length + i + 2}
                 aria-busy={busy?.(item.row) || undefined}
                 aria-selected={selected !== '' && id === selected}
+                aria-current={current && id === current ? 'true' : undefined}
                 tabindex={i === tabStop ? 0 : -1}
                 data-item={i}
                 data-ui-id="{uiId}.row.{id}"
@@ -509,6 +567,10 @@
     position: absolute;
     inset: 0 0 auto 0;
     min-width: var(--table-floor, 0);
+  }
+  .table__window > .table__row {
+    position: absolute;
+    inset-inline: 0;
   }
   .table__row {
     display: grid;
@@ -593,15 +655,25 @@
     cursor: default;
   }
   .table__data {
+    position: relative;
     cursor: default;
     outline: none;
+  }
+  /* A neutral dashed inset stays distinct from selection fill and the solid focus ring. */
+  .table__data[aria-current='true']::after {
+    content: '';
+    position: absolute;
+    inset: var(--size-stroke-focus);
+    border: var(--size-stroke-hairline) dashed var(--text-secondary);
+    pointer-events: none;
   }
   /* Neutral selection on an existing surface while harvest gap 12 is open. */
   .table__data--selected {
     background: var(--surface-raised);
   }
+  .table:focus-visible,
   .table__data:focus-visible {
-    box-shadow: inset 0 0 0 var(--size-stroke-focus) var(--border-focus);
+    box-shadow: inset 0 0 0 var(--size-stroke-focus) var(--text-primary);
   }
   .table__group {
     grid-template-columns: 1fr;

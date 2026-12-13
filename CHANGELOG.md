@@ -18,6 +18,20 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.220.0] — Unreleased
+
+### Added
+
+- DataTable's optional controlled `current` identity (#186) follows the displayed
+  row without changing selection or DOM focus. A neutral current mark remains
+  distinct from selection and keyboard focus, including pinned rows.
+
+### Fixed
+
+- DataTable retains only the focused body row when current following moves the
+  virtual window away. After focus leaves, an unmounted selection falls back to
+  the named grid's single Tab entry without scrolling back or selecting.
+
 ## [0.219.0] — Unreleased
 
 ### Added

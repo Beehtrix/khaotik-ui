@@ -44,6 +44,13 @@ describe('the props schema, read out of the components', () => {
     expect(control('MetricCard', 'value').kind).toBe('string')
   })
 
+  it('derives the optional current identity from DataTable source (#186)', () => {
+    const current = schemas.DataTable.find((prop) => prop.name === 'current')
+    expect(current).toMatchObject({ optional: true, type: 'string', control: { kind: 'string' } })
+    expect(current.description).toContain('independent of selection and focus')
+    expect(control('DataTable', 'selected').kind).toBe('string')
+  })
+
   it('classifies imported record arrays without guessing their contents', () => {
     expect(control('SceneShotPlanner', 'coverage')).toMatchObject({kind: 'collection', entity: 'CoverageItem'})
   })

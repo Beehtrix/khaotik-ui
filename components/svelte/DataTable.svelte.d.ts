@@ -29,6 +29,10 @@ declare const DataTable: import("svelte").Component<{
      */
     selected?: string;
     /**
+     * The current row's id, independent of selection and focus. Changes scroll it into view without taking focus; absent, unknown or filtered ids draw no mark.
+     */
+    current?: string;
+    /**
      * Asked with a row's id.
      */
     onselect?: (id: string) => void;
@@ -143,6 +147,10 @@ type Props = {
      * The selected row's id.
      */
     selected?: string;
+    /**
+     * The current row's id, independent of selection and focus. Changes scroll it into view without taking focus; absent, unknown or filtered ids draw no mark.
+     */
+    current?: string;
     /**
      * Asked with a row's id.
      */

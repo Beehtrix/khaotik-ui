@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/svelte'
+import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
 import DataTable from '@khaos-machine/khaotik-ui/components/svelte/DataTable.svelte'
 import { rowWindow, visibleRows, flattenGroups, itemOffsets, offsetWindow, trackFloor } from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js'
 import * as table from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js'
@@ -95,6 +96,206 @@ describe('public focus without selection side effects (#175)', () => {
     expect(typeof component.focus).toBe('function')
     expect(await component.focus()).toBe(true)
     expect(screen.getByRole('grid')).toHaveFocus()
+  })
+})
+
+describe('current following without selection or focus changes (#186)', () => {
+  const row = (container, id) => container.querySelector(`[data-ui-id="table.row.${id}"]`)
+  const entries = (container) => [...container.querySelectorAll('[role="grid"], [role="row"]')].filter((node) => node.tabIndex === 0)
+  const controls = createRawSnippet(() => ({ render: () => '<span><button type="button">First action</button><button type="button">Last action</button></span>' }))
+  const props = { ...base, viewportHeight: 96, overscan: 0, selected: 'occ-0' }
+
+  function bookends(container) {
+    const before = document.createElement('button'), after = document.createElement('button')
+    before.textContent = 'Before grid'; after.textContent = 'After grid'
+    container.prepend(before); container.append(after)
+    return { before, after }
+  }
+
+  it.each(['row', 'cell control'])('current follows offscreen without moving DOM focus or selection (%s)', async (target) => {
+    const user = userEvent.setup()
+    const onselect = vi.fn(), onopen = vi.fn(), onspace = vi.fn()
+    const { container, rerender } = render(DataTable, { props: {
+      ...props, onselect, onopen, onspace: target === 'row' ? onspace : undefined,
+      columns: target === 'row' ? columns : [{ ...columns[0], cell: controls }],
+    } })
+    const { before } = bookends(container)
+    await user.tab(); expect(before).toHaveFocus()
+    await user.tab(); expect(row(container, 'occ-0')).toHaveFocus()
+    if (target === 'cell control') await user.tab()
+    const focused = document.activeElement
+    expect(row(container, 'occ-0').contains(focused)).toBe(true)
+    const scroller = container.querySelector('[data-scroller]')
+    expect(scroller.scrollTop).toBe(0)
+
+    for (const current of ['occ-1000', 'occ-1500', 'occ-1800']) {
+      await rerender({ current })
+      expect(row(container, current)).toHaveAttribute('aria-current', 'true')
+      expect(container.querySelectorAll('[aria-current="true"]')).toHaveLength(1)
+      expect(scroller.scrollTop).toBe((Number(current.slice(4)) + 1) * ROW - 96)
+      expect(document.activeElement).toBe(focused)
+      expect(row(container, 'occ-0')).toHaveAttribute('aria-selected', 'true')
+      expect(container.querySelectorAll('[aria-selected="true"]')).toHaveLength(1)
+      const mounted = dataRows(container)
+      expect(mounted).toHaveLength(5) // Four viewport rows plus only the focused row.
+      expect(new Set(mounted.map((node) => node.dataset.uiId)).size).toBe(5)
+      expect(row(container, current)).toHaveAttribute('aria-rowindex', String(Number(current.slice(4)) + 2))
+    }
+    expect(onselect).not.toHaveBeenCalled(); expect(onopen).not.toHaveBeenCalled(); expect(onspace).not.toHaveBeenCalled()
+  })
+
+  // user-event establishes DOM focus/Tab state only; actual visibility, scrolling and
+  // native sequential navigation still require the approved Chromium witness.
+  it.each([true, false])('releases retained focus on Tab exit and permits reverse Tab entry without selecting (onspace=%s)', async (rowAction) => {
+    const user = userEvent.setup()
+    const onselect = vi.fn(), onopen = vi.fn(), onspace = vi.fn()
+    const { container, rerender } = render(DataTable, { props: {
+      ...props, onselect, onopen, onspace: rowAction ? onspace : undefined,
+      columns: rowAction ? columns : [{ ...columns[0], cell: controls }],
+    } })
+    const { before, after } = bookends(container)
+    const grid = screen.getByRole('grid')
+    await user.tab(); expect(before).toHaveFocus()
+    await user.tab(); expect(row(container, 'occ-0')).toHaveFocus()
+    if (!rowAction) {
+      await user.tab()
+      expect(row(container, 'occ-0').querySelector('button')).toHaveFocus()
+    }
+    const selected = row(container, 'occ-0')
+    const focused = document.activeElement
+    await rerender({ current: 'occ-1500' })
+    expect(document.activeElement).toBe(focused)
+    expect(selected).toBeInTheDocument()
+    const scroller = container.querySelector('[data-scroller]')
+    const followed = scroller.scrollTop
+    expect(followed).toBeGreaterThan(0)
+    if (!rowAction) {
+      await user.tab()
+      expect(selected.querySelectorAll('button')[1]).toHaveFocus()
+      expect(row(container, 'occ-0')).toBe(selected)
+      // A control-to-row transfer inside the grid must not release retention either.
+      await user.tab({ shift: true }); await user.tab({ shift: true })
+      expect(selected).toHaveFocus()
+      expect(row(container, 'occ-0')).toBe(selected)
+    }
+    for (let n = 0; n < 20 && document.activeElement !== after; n += 1) await user.tab()
+    expect(after).toHaveFocus()
+    await waitFor(() => expect(selected).not.toBeInTheDocument())
+    expect(dataRows(container)).toHaveLength(4)
+    expect(entries(container)).toEqual([grid])
+    // Chromium otherwise makes an overflow scroller a second, unnamed native Tab stop.
+    expect(scroller).toHaveAttribute('tabindex', '-1')
+    expect(grid).toHaveAttribute('tabindex', '0')
+    expect(container.querySelector('[aria-selected="true"]')).toBeNull()
+
+    for (let n = 0; n < 20 && document.activeElement !== grid; n += 1) await user.tab({ shift: true })
+    expect(grid).toHaveFocus()
+    expect(row(container, 'occ-0')).toBeNull()
+    expect(row(container, 'occ-1500')).toHaveAttribute('aria-current', 'true')
+    expect(scroller.scrollTop).toBe(followed)
+    await user.tab({ shift: true }); expect(before).toHaveFocus()
+    await user.tab(); expect(grid).toHaveFocus()
+    expect(scroller.scrollTop).toBe(followed)
+    expect(onselect).not.toHaveBeenCalled(); expect(onopen).not.toHaveBeenCalled(); expect(onspace).not.toHaveBeenCalled()
+
+    await user.keyboard('{ArrowDown}')
+    expect(onselect).toHaveBeenCalledExactlyOnceWith('occ-1')
+    await rerender({ selected: 'occ-1' })
+    await user.keyboard('{Enter}')
+    expect(onopen).toHaveBeenCalledExactlyOnceWith('occ-1')
+    expect(onspace).not.toHaveBeenCalled()
+  })
+
+  it('retains the row while native focusout is between two internal controls', async () => {
+    const { container, rerender } = render(DataTable, { props: {
+      ...props, columns: [{ ...columns[0], cell: controls }],
+    } })
+    const selected = row(container, 'occ-0')
+    const [first, last] = selected.querySelectorAll('button')
+    last.focus()
+    await rerender({ current: 'occ-1500' })
+    // Chromium checkpoints microtasks between focusout and focusin, with body active.
+    const active = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(document.body)
+    try {
+      await fireEvent.focusOut(last, { relatedTarget: first })
+      expect(row(container, 'occ-0')).toBe(selected)
+      expect(last.isConnected).toBe(true)
+    } finally {
+      active.mockRestore()
+    }
+    first.focus()
+    expect(first).toHaveFocus()
+    expect(row(container, 'occ-0')).toBe(selected)
+  })
+
+  it('does not steal outside focus, refollow unchanged current, or scroll for removed, unknown or pinned current', async () => {
+    const user = userEvent.setup()
+    const onselect = vi.fn(), onopen = vi.fn(), onspace = vi.fn()
+    const { container, rerender } = render(DataTable, { props: { ...props, onselect, onopen, onspace, pinned: [{ id: 'narrator', mention: 'Narrator' }] } })
+    const { before } = bookends(container)
+    await user.tab(); expect(before).toHaveFocus()
+    await rerender({ current: 'occ-1500' })
+    expect(row(container, 'occ-1500')).toHaveAttribute('aria-current', 'true')
+    expect(before).toHaveFocus()
+    const scroller = container.querySelector('[data-scroller]')
+    scroller.scrollTop = 100 * ROW
+    await fireEvent.scroll(scroller)
+    await rerender({ current: 'occ-1500', label: 'Renamed grid' })
+    expect(scroller.scrollTop).toBe(100 * ROW)
+    for (const current of [undefined, 'unknown', 'narrator']) {
+      await rerender({ current })
+      expect(scroller.scrollTop).toBe(100 * ROW)
+      expect(container.querySelectorAll('[aria-current="true"]')).toHaveLength(current === 'narrator' ? 1 : 0)
+      expect(before).toHaveFocus()
+    }
+    expect(row(container, 'narrator')).toHaveAttribute('aria-current', 'true')
+    await rerender({ current: 'occ-1000' })
+    expect(scroller.scrollTop).toBe(1001 * ROW - 96)
+    expect(onselect).not.toHaveBeenCalled(); expect(onopen).not.toHaveBeenCalled(); expect(onspace).not.toHaveBeenCalled()
+  })
+
+  it('resolves current through rowKey and the displayed sort/group/filter model, independently of selection', async () => {
+    const rows = occurrences.slice(0, 60)
+    const onselect = vi.fn()
+    const { container, rerender } = render(DataTable, { props: {
+      ...props, rows, rowKey: (row) => `key:${row.id}`, selected: 'key:occ-0', onselect,
+      sort: { key: 'scene', dir: -1 }, groupBy: (row) => row.kind,
+    } })
+    await rerender({ current: 'key:occ-0' })
+    const current = row(container, 'key:occ-0')
+    expect(current).toHaveAttribute('aria-current', 'true')
+    expect(current).toHaveAttribute('aria-selected', 'true')
+    const displayed = flattenGroups(visibleRows(rows, columns, '', 'scene', -1), (row) => row.kind)
+    const at = displayed.findIndex((item) => item.kind === 'row' && item.row.id === 'occ-0')
+    expect(current).toHaveAttribute('aria-rowindex', String(at + 2))
+    const scroller = container.querySelector('[data-scroller]')
+    expect(scroller.scrollTop).toBe((at + 1) * ROW - 96)
+    // Filtering current out never clears the host's filter to manufacture a mark.
+    scroller.scrollTop = 0
+    await fireEvent.scroll(scroller)
+    await rerender({ filter: 'Places' })
+    expect(container.querySelector('[aria-current="true"]')).toBeNull()
+    expect(scroller.scrollTop).toBe(0)
+    expect(onselect).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { rows: [] },
+    { selected: 'missing' },
+    { filter: 'no matching rows' },
+    { selected: '', current: 'occ-1500' },
+    { current: 'occ-1500', pinned: [{ id: 'narrator', mention: 'Narrator' }] },
+    { selected: 'narrator', current: 'occ-1500', pinned: [{ id: 'narrator', mention: 'Narrator' }] },
+    { rows: [], pinned: [{ id: 'narrator', mention: 'Narrator' }] },
+  ])('keeps exactly one collection entry for empty, missing or offscreen fallback: %j', async (overrides) => {
+    const user = userEvent.setup()
+    const onselect = vi.fn()
+    const { container } = render(DataTable, { props: { ...props, ...overrides, onselect } })
+    const { before } = bookends(container)
+    expect(entries(container)).toHaveLength(1)
+    await user.tab(); expect(before).toHaveFocus()
+    await user.tab(); expect(entries(container)[0]).toHaveFocus()
+    expect(onselect).not.toHaveBeenCalled()
   })
 })
 
@@ -251,7 +452,7 @@ describe('Cast collection contracts (#174)', () => {
   it('preserves native control access unless the host opts into row Space actions, and restores it afterward', async () => {
     const cell = createRawSnippet(() => ({ render: () => '<span><input aria-label="Legacy include" type="checkbox" /><button type="button">Legacy action</button><a href="#legacy">Details</a><span contenteditable="true" tabindex="0">Edit</span><button tabindex="-1">Explicitly excluded</button></span>' }))
     const { container, rerender } = render(DataTable, { props: { ...base, rows: occurrences.slice(0, 1), columns: [{ ...columns[0], cell }] } })
-    const controls = [...container.querySelectorAll('[role="gridcell"] input, [role="gridcell"] button, [role="gridcell"] a, [contenteditable]')]
+    const controls = [.../** @type {NodeListOf<HTMLElement>} */ (container.querySelectorAll('[role="gridcell"] input, [role="gridcell"] button, [role="gridcell"] a, [contenteditable]'))]
     expect(controls.map((control) => control.tabIndex)).toEqual([0, 0, 0, 0, -1])
     await rerender({ onspace: () => {} })
     expect(controls.map((control) => control.tabIndex)).toEqual([-1, -1, -1, -1, -1])
@@ -301,6 +502,20 @@ describe('empty', () => {
 // Wrapped rows (data-layer Story fixes): a long line reads in full instead of ending in
 // "…", so rows differ in height. Each rendered row is measured once it lays out; a row
 // not yet measured counts as `rowHeight`, and the window is found over the running offsets.
+describe('distinct neutral current, selection and focus marks (#186)', () => {
+  const style = tableSource.split('<style>')[1].split('</style>')[0]
+
+  it('keeps current separate from selection fill and the row/grid focus ring', () => {
+    expect(style).toMatch(/\.table__data--selected\s*\{\s*background: var\(--surface-raised\);/)
+    const current = style.match(/\.table__data\[aria-current='true'\]::after\s*\{([^}]*)\}/)?.[1]
+    expect(current).toBeDefined()
+    expect(current).toContain('border: var(--size-stroke-hairline) dashed var(--text-secondary)')
+    expect(current).toContain('inset: var(--size-stroke-focus)')
+    expect(current).toContain('pointer-events: none')
+    expect(style).toMatch(/\.table:focus-visible,\s*\.table__data:focus-visible\s*\{\s*box-shadow: inset 0 0 0 var\(--size-stroke-focus\) var\(--text-primary\);/)
+  })
+})
+
 describe('text/control cell padding (#175)', () => {
   const style = tableSource.split('<style>')[1].split('</style>')[0]
   const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
