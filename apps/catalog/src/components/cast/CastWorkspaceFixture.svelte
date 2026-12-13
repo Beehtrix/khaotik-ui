@@ -1,6 +1,6 @@
 <script>
   import { onDestroy, untrack, tick } from 'svelte'
-  import { VoiceBrowser, CastBar, CastTable, CastingSummary, Shell, AccountMenu, Button } from '@khaos-machine/khaotik-ui/components/svelte'
+  import { VoiceBrowser, CastBar, CastTable, CastingSummary, CharacterSide, Shell, AccountMenu, Button } from '@khaos-machine/khaotik-ui/components/svelte'
   import { createPlayback } from '@khaos-machine/khaotik-ui/components/svelte/lib/playback.js'
 
   // Diagnostic local state/media, never an Engine adapter or captured V2 casting.
@@ -16,9 +16,10 @@
    * @property {Parameters<NonNullable<FilterHandler>>[0]} [filter] Optional external authoritative filter for rejection/deferred probes.
    * @property {FilterHandler} [onfilter]
    * @property {string} [disabledReason]
+   * @property {readonly import('@khaos-machine/khaotik-ui/components/svelte/lib/characters.js').CharacterItem[]} [characters] Captured inspector identities, separate from diagnostic casts.
    */
   /** @type {Props} */
-  let { voices = [], roles = [], createAudio = undefined, oncast = undefined, onuncast = undefined, onundo = undefined, filter = undefined, onfilter = undefined, disabledReason = '' } = $props()
+  let { voices = [], roles = [], createAudio = undefined, oncast = undefined, onuncast = undefined, onundo = undefined, filter = undefined, onfilter = undefined, disabledReason = '', characters = [] } = $props()
   const owner = createPlayback({ createAudio: () => createAudio ? createAudio() : new Audio() })
   let playback = $state.raw(owner.state)
   const unsubscribe = owner.subscribe((value) => { playback = value })
@@ -30,6 +31,7 @@
   const confirmedFilter = $derived(filter ?? localFilter)
   const role = $derived(roles.find((item) => item.id === selectedRole?.id && item.kind === selectedRole?.kind))
   const candidate = $derived(voices.find((voice) => voice.id === candidateId) ?? null)
+  const character = $derived(role?.kind === 'character' ? characters.find(item => item.id === role.id) ?? null : null)
   let requests = $state(0)
   /** @type {HTMLDivElement | undefined} */
   let root = $state()
@@ -123,7 +125,14 @@
         <div class="cast-workspace-fixture__voices">
           <CastBar role={role?.name ?? ''} current={role?.voice ?? (role?.state === 'reading' ? 'reading' : role?.state === 'unknown' ? 'unknown' : 'notCast')} {candidate} pending={role?.pending} {disabledReason} {playback} onplay={(which) => listen(which === 'current' ? role?.voice?.voiceId : candidateId)} oncast={() => requestCast()} {onuncast} />
           <VoiceBrowser bind:this={browser} {voices} selected={candidateId} onselect={(id) => { candidateId = id }} onopen={requestCast} marks={{ current: role?.voice?.voiceId }} {playback} onplay={(id, options) => listen(options.alt ? role?.voice?.voiceId : id)} onstop={() => owner.stop()} query={confirmedFilter.query} facets={confirmedFilter.facets} onfilter={requestFilter} uiId="voices" />
-          <CastingSummary state={role?.state ?? 'notCast'} voice={role?.voice} {playback} onplay={() => listen(role?.voice?.voiceId)} castHref="#diagnostic-cast" />
+          {#if characters.length}
+            <div class="cast-workspace-fixture__inspector" aria-label="Character inspector">
+              <CharacterSide {character} graphContext={character?.graph_context} narrator={role?.kind === 'narrator'}
+                casting={{ state: role?.state ?? 'notCast', voice: role?.voice, playback, onplay: () => listen(role?.voice?.voiceId), castHref: '#diagnostic-cast' }} />
+            </div>
+          {:else}
+            <CastingSummary state={role?.state ?? 'notCast'} voice={role?.voice} {playback} onplay={() => listen(role?.voice?.voiceId)} castHref="#diagnostic-cast" />
+          {/if}
           {#if playback.error}<div role="alert">{playback.error}<Button onclick={() => listen(playback.id ?? undefined)}>Try again</Button></div>{/if}
         </div>
       {/if}
@@ -137,5 +146,6 @@
   .cast-workspace-fixture > :global(.ui-shell) { flex: 1; min-height: 0; }
   .cast-workspace-fixture__roles { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 260px; padding-inline-end: var(--spacing-xs); }
   .cast-workspace-fixture__voices { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 400px; padding-inline-start: var(--spacing-xs); }
+  .cast-workspace-fixture__inspector { flex: 1; min-height: 0; overflow: auto; }
   .cast-workspace-fixture__notice { flex: none; margin: 0; padding: var(--spacing-xs); font-size: var(--caption-size); line-height: var(--caption-line); }
 </style>

@@ -115,7 +115,9 @@ const ORIGIN_LABELS = { parsed: 'From the script', person: 'Added' }
 export const originLabel = (origin) => (origin ? (Object.hasOwn(ORIGIN_LABELS, origin) ? ORIGIN_LABELS[origin] : origin) : '')
 
 /**
- * A voice the character can be cast to.
+ * A voice the retained prototype inspector can cast to. Kit UI Lead owns this compatibility
+ * shape and voiceChoices; khaos-app Lead owns the separate authorized migration and behavioral
+ * evidence required before retirement (#176). New summaries use CastingSummary's props instead.
  * @typedef {Object} CastableVoice
  * @property {string} profileId
  * @property {string} name

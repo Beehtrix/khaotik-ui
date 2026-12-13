@@ -4,6 +4,8 @@ import FilterField from '@khaos-machine/khaotik-ui/components/svelte/FilterField
 import { fixtures, GROUP_LABELS, SECTION_GROUPS } from '../fixtures.js'
 import voices from '../data/voices.json'
 import * as kit from '@khaos-machine/khaotik-ui/components/svelte'
+import Workspace from './cast/CastWorkspaceFixture.svelte'
+import { characterItems } from '../engine-capture.js'
 
 describe('Cast catalog registration (#175)', () => {
   it.each([
@@ -19,8 +21,28 @@ describe('Cast catalog registration (#175)', () => {
     expect(GROUP_LABELS.storyCast).toBe('Story · Cast')
     expect(SECTION_GROUPS.screens).toContain('storyCast')
     const browser = fixtures.find((item) => item.name === 'VoiceBrowser')
-    expect(browser.examples[0].props.voices).toBe(voices)
+    const props = browser.examples[0].props
+    expect('voices' in props && props.voices).toBe(voices)
     expect(browser.examples[0].label).toMatch(/khaosd/)
+  })
+})
+
+describe('CharacterSide catalog composition (#176)', () => {
+  it('keeps the existing export and filing, with separate summary and compatibility examples', () => {
+    const side = fixtures.find(item => item.name === 'CharacterSide')
+    expect(side).toMatchObject({ component: kit.CharacterSide, section: 'screens', group: 'characters' })
+    expect(side.examples.some(example => example.props.casting?.state === 'named')).toBe(true)
+    expect(side.examples.some(example => /compatibility/i.test(example.label) && example.props.castable)).toBe(true)
+  })
+
+  it('composes the actual inspector and shared Cast owner with captured identity', () => {
+    const character = characterItems.find(item => item.name === 'MADISON')
+    render(Workspace, { props: { characters: [character], roles: [{ kind: 'character', id: character.id, name: character.name, state: 'named', voice: { voiceId: 'diagnostic', name: 'Diagnostic stored voice', playable: false } }] } })
+    expect(screen.getByRole('region', { name: 'Identity' })).toHaveTextContent(character.name)
+    expect(screen.getByRole('group', { name: 'Also matched' })).toHaveTextContent(character.aliases[0])
+    expect(screen.getByRole('region', { name: /^Appears with/ })).toHaveTextContent(character.graph_context.co_characters[0].name)
+    expect(screen.getByRole('link', { name: 'Open in Cast' })).toHaveAttribute('href', '#diagnostic-cast')
+    expect(screen.queryByRole('button', { name: /Design a voice/ })).toBeNull()
   })
 })
 

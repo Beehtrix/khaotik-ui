@@ -16,7 +16,9 @@ export function characterRows(characters: readonly CharacterRecord[], castings: 
  */
 export function characterIdentity(c: CharacterItem): [string, string][];
 /**
- * A voice the character can be cast to.
+ * A voice the retained prototype inspector can cast to. Kit UI Lead owns this compatibility
+ * shape and voiceChoices; khaos-app Lead owns the separate authorized migration and behavioral
+ * evidence required before retirement (#176). New summaries use CastingSummary's props instead.
  * @typedef {Object} CastableVoice
  * @property {string} profileId
  * @property {string} name
@@ -77,7 +79,9 @@ export function coAppearanceBars(graphContext: Record<string, unknown> | null | 
     value: number;
 }[];
 /**
- * A voice the character can be cast to.
+ * A voice the retained prototype inspector can cast to. Kit UI Lead owns this compatibility
+ * shape and voiceChoices; khaos-app Lead owns the separate authorized migration and behavioral
+ * evidence required before retirement (#176). New summaries use CastingSummary's props instead.
  */
 export type CastableVoice = {
     profileId: string;

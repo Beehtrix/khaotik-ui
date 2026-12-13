@@ -21,6 +21,10 @@ declare const CharacterSide: import("svelte").Component<{
      */
     portrait?: string;
     /**
+     * Controlled summary and host-owned navigation. When supplied, replaces all legacy casting controls, brief and preview; dialogue still replaces everything. Omit to retain prototype behavior.
+     */
+    casting?: import("svelte").ComponentProps<typeof CastingSummary> | undefined;
+    /**
      * The voices a character or the narrator can be cast to.
      */
     castable?: readonly import("./lib/characters.js").CastableVoice[];
@@ -171,6 +175,10 @@ type Props = {
      */
     portrait?: string;
     /**
+     * Controlled summary and host-owned navigation. When supplied, replaces all legacy casting controls, brief and preview; dialogue still replaces everything. Omit to retain prototype behavior.
+     */
+    casting?: import("svelte").ComponentProps<typeof CastingSummary> | undefined;
+    /**
      * The voices a character or the narrator can be cast to.
      */
     castable?: readonly import("./lib/characters.js").CastableVoice[];
@@ -303,4 +311,5 @@ type Props = {
      */
     onDelete?: () => void;
 };
+import CastingSummary from './CastingSummary.svelte';
 import VoiceBrief from './VoiceBrief.svelte';

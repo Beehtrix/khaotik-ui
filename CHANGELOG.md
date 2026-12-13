@@ -18,10 +18,16 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
-## [0.218.0] — Unreleased
+## [0.219.0] — Unreleased
 
 ### Added
 
+- CharacterSide's optional controlled `casting` summary and host-supplied Open in
+  Cast link (#176), reusing CastingSummary and the window playback owner. New
+  summary inputs take precedence over all prototype casting controls while
+  preserving character identity, aliases, keyed host sections and dialogue replacement.
+  Prototype chooser, lock, design and narrator-preview behavior remains supported
+  when the new input is omitted; no consumer migration is implied.
 - Controlled Cast collections: VoiceBrowser, CastTable, CastBar, CastingSummary,
   multi-check FacetMenu and PlayToggle (#175). Hosts own confirmed casts,
   selection, filters, admission and retry. Narrator identities are kind-tagged.
@@ -34,8 +40,9 @@ current pin.
 - Handler-equipped FilterField restores host-confirmed text after rejected edits
   (#181), preserving no-handler native typing and in-progress composition.
 
-This version is prepared source, not a published release. The coordinated next
-release also includes the separately reviewed inspector work.
+This version groups the separately reviewed #175/#181 and #176 work for one
+coordinated release. Prepared 0.218.0 was never published; this entry remains
+unreleased until the normal release workflow publishes 0.219.0.
 
 ## [0.217.0] — 2026-12-12
 

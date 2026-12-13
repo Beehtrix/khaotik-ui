@@ -426,6 +426,90 @@ describe('CharacterDetail', () => {
 })
 
 describe('CharacterSide', () => {
+  it('opens controlled Cast summary while preserving identity aliases sections and legacy consumers', async () => {
+    const character = characterItems.find((item) => item.name === 'MADISON')
+    const other = characterItems.find((item) => item.name === 'JASON')
+    expect(character?.aliases.length).toBeGreaterThan(0)
+    const onCast = vi.fn(), onDesignVoice = vi.fn(), onLockVoice = vi.fn(), onPreviewNarrator = vi.fn()
+    const onplay = vi.fn(), onretry = vi.fn(), onSelectMention = vi.fn()
+    const sections = createRawSnippet(() => ({
+      render: () => '<div><button type="button">Host count</button><output aria-label="Section state">0</output></div>',
+      setup(el) {
+        let count = 0
+        el.querySelector('button').addEventListener('click', () => { el.querySelector('output').textContent = String(++count) })
+      },
+    }))
+    /** @typedef {import('svelte').ComponentProps<typeof CharacterSide>} SideProps */
+    /** @type {SideProps} */
+    const legacy = { castable: [{ profileId: 'legacy', name: 'Legacy candidate' }], castLabel: 'Legacy candidate', cast: true,
+      castUnlocked: { profileId: 'legacy', name: 'Legacy candidate' }, narratorLabel: 'Legacy narrator',
+      narratorPreview: { kind: 'none' }, onCast, onDesignVoice, onLockVoice, onPreviewNarrator }
+    // Diagnostic stored name, not a fabricated field on the captured character.
+    /** @type {NonNullable<SideProps['casting']>} */
+    const casting = { state: 'named', voice: { voiceId: 'stored', name: 'Stored voice', playable: true }, castHref: '#host-cast-madison', onplay, onretry }
+    /** @type {SideProps} */
+    const props = { character, sections, ...legacy, casting, mentions: { kind: 'loaded', mentions: [{ wording: 'Diagnostic mention', count: 1, sceneIds: [] }] }, onSelectMention }
+    const { rerender } = render(CharacterSide, { props })
+    expect(screen.getByRole('link', { name: 'Open in Cast' })).toHaveAttribute('href', '#host-cast-madison')
+    expect(within(screen.getByRole('region', { name: 'Casting' })).getByText('Stored voice')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Identity' })).getByText(character.name)).toBeInTheDocument()
+    expect([...screen.getByRole('group', { name: 'Also matched' }).querySelectorAll('.tokens__token')].map(el => el.textContent)).toEqual(character.aliases)
+    expect(screen.queryByText('Legacy candidate')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Design a voice|Lock |Preview voice/ })).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: "Play Stored voice's sample" }))
+    expect(onplay).toHaveBeenCalledOnce()
+    await fireEvent.click(screen.getByRole('button', { name: 'Diagnostic mention' }))
+    expect(onSelectMention).toHaveBeenCalledWith('Diagnostic mention')
+    await fireEvent.click(screen.getByRole('button', { name: 'Host count' }))
+    /** @type {ReadonlyArray<readonly [NonNullable<SideProps['casting']>['state'], string]>} */
+    const stateCases = [['reading', 'Reading…'], ['unknown', 'Unknown'], ['notCast', 'Not cast']]
+    for (const [state, copy] of stateCases) {
+      await rerender({ ...props, character: { ...character }, casting: { ...casting, state } })
+      expect(within(screen.getByRole('region', { name: 'Casting' })).getByText(copy)).toBeInTheDocument()
+      expect(screen.getByLabelText('Section state')).toHaveTextContent('1')
+      expect(screen.queryByText('Stored voice')).toBeNull()
+      if (state === 'unknown') await fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    }
+    expect(onretry).toHaveBeenCalledOnce()
+    await rerender({ ...props, character: other })
+    expect(screen.getByLabelText('Section state')).toHaveTextContent('0')
+    // Narrator wins over a simultaneous character, but summary wins over every legacy voice input.
+    await rerender({ ...props, narrator: true })
+    expect(screen.getByRole('group', { name: 'Name' })).toHaveTextContent('Narrator')
+    expect(screen.getByRole('link', { name: 'Open in Cast' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Section state')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Design a voice|Preview voice/ })).toBeNull()
+    const dialogue = createRawSnippet(() => ({ render: () => '<p>Actual dialogue replacement</p>' }))
+    await rerender({ ...props, narrator: true, dialogue })
+    expect(screen.getByText('Actual dialogue replacement')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Identity' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open in Cast' })).toBeNull()
+    for (const callback of [onCast, onDesignVoice, onLockVoice, onPreviewNarrator]) expect(callback).not.toHaveBeenCalled()
+    // Dropping only the new prop restores the authored app chooser, lock and design paths.
+    await rerender({ ...props, casting: undefined, dialogue: undefined, narrator: false })
+    await fireEvent.click(screen.getByRole('button', { name: 'Voice: Legacy candidate' }))
+    await fireEvent.click(screen.getByRole('option', { name: 'Legacy candidate' }))
+    expect(onCast).toHaveBeenCalledWith('legacy')
+    await fireEvent.click(screen.getByRole('button', { name: 'Lock Legacy candidate…' }))
+    expect(onLockVoice).toHaveBeenCalledWith('legacy')
+    await fireEvent.click(screen.getByRole('button', { name: `Design a voice for ${character.name}…` }))
+    expect(onDesignVoice).toHaveBeenCalledWith(character.id, character.name)
+    await rerender({ ...props, casting: undefined, narrator: true })
+    await fireEvent.click(screen.getByRole('button', { name: 'Preview voice' }))
+    expect(onPreviewNarrator).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the no-casting inspector empty of Casting and does not guess a summary route', async () => {
+    const character = characterItems.find((item) => item.name === 'MADISON')
+    const { rerender } = render(CharacterSide, { props: { character } })
+    expect(screen.queryByRole('region', { name: 'Casting' })).toBeNull()
+    await rerender({ character, casting: { state: 'notCast' } })
+    expect(screen.getByRole('region', { name: 'Casting' })).toHaveTextContent('Not cast')
+    expect(screen.queryByRole('link')).toBeNull()
+    await rerender({ character: null, casting: { state: 'notCast', castHref: '#host' } })
+    expect(screen.queryByRole('region', { name: 'Casting' })).toBeNull()
+  })
+
   it("lists the Identity stats and reports Design a voice for the character", async () => {
     const onDesignVoice = vi.fn()
     // Engine's captured item (engine-v0/character-items.json).

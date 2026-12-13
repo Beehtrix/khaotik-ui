@@ -175,6 +175,7 @@ const probe = [
   'export const _castTable: ComponentProps<typeof kit.CastTable> = { roles: [{ kind: "narrator", id: "narrator", name: "Narrator", state: "unknown" }], selected: { kind: "character", id: "narrator" }, onselect: target => { void target.kind } }',
   'export const _browser: ComponentProps<typeof kit.VoiceBrowser> = { query: "", facets: { tone: ["Firm"] }, marks: { current: "voice", usedBy: { voice: ["Role"] } }, onfilter: filter => { void filter.query }, onplay: (id, options) => { void id; void options.alt } }',
   'export const _summary: ComponentProps<typeof kit.CastingSummary> = { state: "unknown", onretry: () => {}, castHref: "#host-owned" }',
+  'export const _inspector: ComponentProps<typeof kit.CharacterSide> = { casting: _summary, onCast: id => { void id }, narrator: true }',
   'export const _glyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "voice", inRow: true, playback: _playbackOwner.state }',
   'export const _facet: ComponentProps<typeof kit.FacetMenu> = { label: "Tone", options: ["Firm", "Warm"], values: ["Firm"], onselect: values => { void values.length } }',
   '',

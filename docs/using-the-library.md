@@ -374,8 +374,25 @@ writes anything. Persistence is always the consuming app's job.
   admission/refusal notes, confirmed writes, retry and Undo. Omit `onuncast` when
   removal is not offered; listening remains usable when writing is disabled.
 - `CastingSummary` shows a stored voice/read state and a host-supplied `castHref`.
+  `CharacterSide` accepts the same props as its optional `casting` object, including
+  the window owner's playback snapshot and play callback. This mode replaces all
+  prototype chooser, design, lock, brief and narrator-preview controls, even if old
+  inputs are also supplied. Dialogue still replaces the entire inspector; otherwise
+  narrator selection wins over a simultaneous character. Character identity,
+  aliases, mentions and character-id-keyed host sections keep their existing behavior.
+  No character and no narrator means no inspector, even with `casting` supplied.
   It has no chooser or inferred route. `PlayToggle` is a view of shared playback,
   never an independent player. Row glyphs are outside Tab; their rows own keys.
+
+Omit `CharacterSide.casting` to retain the authored prototype workflow; omitting
+both new and old casting inputs still draws no Casting section. `CastableVoice`,
+`voiceChoices`, legacy callbacks and narrator preview remain supported for the
+committed khaos-app consumer. Kit UI Lead owns this bounded compatibility and
+its regressions; khaos-app Lead owns the separately authorized migration and
+behavioral evidence. Retirement requires that evidence and a fresh consumer
+inventory, not merely a replacement design. Alpine's existing no-casting
+character/graph-context/host-sections use is unchanged. Neither app adoption nor
+Engine/provider media is demonstrated by the kit's diagnostic examples.
 
 Create **one playback owner per window**, and share its snapshot with every
 browser, role, bar and summary glyph. The plain-JavaScript deep entry has its own

@@ -103,7 +103,7 @@ describe('the props schema, read out of the components', () => {
       // The Characters destination's reads and per-character maps, keyed by the engine's ids or
       // carrying its records: measured by the host, never typed in.
       'CharacterDetail.imageUrls', 'CharacterDetail.images', 'CharacterDetail.recordings',
-      'CharacterSide.graphContext', 'CharacterSide.mentions', 'CharacterSide.voiceBrief',
+      'CharacterSide.casting', 'CharacterSide.graphContext', 'CharacterSide.mentions', 'CharacterSide.voiceBrief',
       'CharacterTable.appearance', 'CharacterTable.portraits', 'CharacterTable.readiness', 'CharacterTable.standings',
       'Composed.components',
       'Composed.data',

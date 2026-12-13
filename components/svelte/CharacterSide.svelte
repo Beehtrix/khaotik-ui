@@ -1,6 +1,6 @@
 <script>
-  // The Characters inspector: Identity, Casting through the Voice pop-up (the same-named voice
-  // first), Aliases as tokens, Mentions and Appears with. A selected line shows here instead,
+  // The Characters inspector: Identity, controlled Casting summary (or the retained prototype
+  // Voice pop-up), Aliases as tokens, Mentions and Appears with. A selected line shows here instead,
   // through the host's dialogue inspector passed as the `dialogue` snippet. The narrator's row
   // shows the narrator's casting. Every change is reported. Moved from Khaos App (catalog
   // app-coverage plan, T2).
@@ -14,6 +14,7 @@
   import BarChart from './BarChart.svelte'
   import VoiceBrief from './VoiceBrief.svelte'
   import Button from './Button.svelte'
+  import CastingSummary from './CastingSummary.svelte'
   import CharacterAliases from './CharacterAliases.svelte'
   import CharacterMentions from './CharacterMentions.svelte'
   import InspectorSection from './InspectorSection.svelte'
@@ -36,6 +37,7 @@
    * @property {boolean} [narrator] The narrator's row is selected.
    * @property {import('svelte').Snippet | undefined} [dialogue] The host's dialogue inspector, rendered in place of everything else while a line is selected; undefined while none is.
    * @property {string} [portrait] The character's resolved headshot URL.
+   * @property {import('svelte').ComponentProps<typeof CastingSummary> | undefined} [casting] Controlled summary and host-owned navigation. When supplied, replaces all legacy casting controls, brief and preview; dialogue still replaces everything. Omit to retain prototype behavior.
    * @property {readonly CastableVoice[]} [castable] The voices a character or the narrator can be cast to.
    * @property {string} [castLabel] The Voice pop-up's text: the cast voice, "Not cast", or the read's state.
    * @property {boolean} [cast] The character is cast, so no voice is suggested.
@@ -73,6 +75,7 @@
     narrator = false,
     dialogue = undefined,
     portrait = '',
+    casting = undefined,
     castable = [],
     castLabel = '',
     cast = false,
@@ -114,7 +117,7 @@
   const aliasCount = $derived(Array.isArray(character?.aliases) ? character.aliases.length : null)
   // Casting is a web feature: drawn only when the host offers a voice to pick, designs one, or
   // passes the cast's state.
-  const casting = $derived(castable.length > 0 || !!onCast || !!onDesignVoice || !!castUnlocked || !!voiceBrief || !!narratorPreview)
+  const legacyCasting = $derived(castable.length > 0 || !!onCast || !!onDesignVoice || !!castUnlocked || !!voiceBrief || !!narratorPreview)
   const coBars = $derived(coAppearanceBars(graphContext))
 
   /** @param {string} alias */
@@ -136,6 +139,8 @@
   </InspectorSection>
 
   {#if casting}
+    <CastingSummary {...casting} />
+  {:else if legacyCasting}
   <InspectorSection title="Casting" uiId="story.inspector.casting">
     <PropertyRow label="Voice">
       <Popover label="Voice" value={narratorLabel} items={choices.items} onpick={onCast} disabledReason={castDisabledReason} uiId="story.inspector.narrator-voice" />
@@ -165,6 +170,8 @@
   </InspectorSection>
 
   {#if casting}
+    <CastingSummary {...casting} />
+  {:else if legacyCasting}
   <InspectorSection title="Casting" uiId="story.inspector.casting">
     <PropertyRow label="Voice">
       <Popover

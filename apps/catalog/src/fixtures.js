@@ -1256,6 +1256,11 @@ const characterPanes = [
     id: 'character-side', name: 'CharacterSide', kind: 'component', section: 'screens', group: 'characters', component: CharacterSide,
     examples: [
       { label: 'MADISON (Engine capture)', props: { ...engineMadisonSide } },
+      // Separate diagnostic read states, never new fields on the captured character.
+      { label: 'Stored voice summary (illustrative; khaosd cast)', props: { ...engineMadisonSide, casting: { state: 'named', voice: madisonCast ? { voiceId: madisonCast.voiceProfileId, name: madisonCast.voiceProfileName, playable: false } : null, castHref: '#cast-workspace' } } },
+      { label: 'Summary: reading (diagnostic)', props: { ...engineMadisonSide, casting: { state: 'reading', castHref: '#cast-workspace' } } },
+      { label: 'Summary: unknown (diagnostic)', props: { ...engineMadisonSide, casting: { state: 'unknown', castHref: '#cast-workspace' } } },
+      { label: 'Summary: not cast (diagnostic)', props: { ...engineMadisonSide, casting: { state: 'notCast', castHref: '#cast-workspace' } } },
       { label: 'Merged in (illustrative)', props: { ...mergedMadisonSide } },
       // #127: the host's own sections, drawn bare after Appears with and before Delete, below
       // Identity's "Merged in". ILLUSTRATIVE: a host's Merge section stands in for Alpine's
@@ -1264,7 +1269,7 @@ const characterPanes = [
         snippets: { sections: [{ component: InspectorSection, props: { title: 'Merge', uiId: 'catalog.host.merge', children: buttonLabel('Merge another character into MADISON.') } }] } },
       { label: 'Added by a person (illustrative)', props: { ...personMadisonSide } },
       { label: 'Her own name among her aliases (illustrative)', props: { ...ownNameMadisonSide } },
-      { label: 'Madison with cast, mentions and headshot (illustrative)', props: { ...madisonSide } },
+      { label: 'Compatibility: Madison with cast, mentions and headshot (illustrative)', props: { ...madisonSide } },
       { label: 'Voice not locked (illustrative)', props: { ...madisonSide, castUnlocked: { name: madisonCast?.voiceProfileName ?? 'Madison', profileId: madisonCast?.voiceProfileId ?? '' } } },
       { label: 'Narrator', props: { narrator: true, castable: castableVoices, narratorLabel: 'Not set', onCast: () => {}, onDesignVoice: () => {} } },
       { label: 'Madison, with her voice brief (illustrative: khaosd brief)', props: { ...madisonSide, voiceBrief: madisonBrief } },
@@ -2560,7 +2565,7 @@ export const fixtures = [
   {
     id: 'cast-workspace', name: 'Cast workspace', kind: 'screen', section: 'screens', group: 'storyCast', component: CastWorkspaceFixture,
     examples: [
-      { label: 'Controlled local host — illustrative; khaosd media, not Engine V2', props: { voices: voicesData, roles: castRoles } },
+      { label: 'Controlled local host — illustrative; khaosd media, not Engine V2', props: { voices: voicesData, roles: castRoles, characters: engineCharacterItems } },
       { label: 'Empty', props: { voices: [], roles: [] } },
     ],
   },
