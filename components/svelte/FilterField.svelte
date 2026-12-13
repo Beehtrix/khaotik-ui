@@ -10,6 +10,7 @@
   // The count is the point: khaos.machine.x's Resource Library pairs the field
   // with "22 of 201" so a filter that hides everything reads as a filter and not
   // as an empty project. Consumers that pass no `total` get no count.
+  import { tick } from 'svelte'
   import Icon from './Icon.svelte'
 
   /**
@@ -44,6 +45,26 @@
     shown === null || total === null ? '' : filtered ? `${shown} of ${total}` : `${total}`,
   )
 
+  let composing = false
+
+  /** @param {HTMLInputElement} input */
+  async function reconcile(input) {
+    await tick()
+    // No-handler examples intentionally retain native typing; never reset an active IME.
+    if (!oninput || composing || input.value === value) return
+    const { selectionStart, selectionEnd, selectionDirection } = input
+    input.value = value
+    if (selectionStart !== null && selectionEnd !== null) {
+      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined)
+    }
+  }
+
+  /** @param {Event & { currentTarget: HTMLInputElement }} event */
+  async function input(event) {
+    oninput?.(event.currentTarget.value)
+    await reconcile(event.currentTarget)
+  }
+
   function clear() {
     oninput?.('')
   }
@@ -57,7 +78,9 @@
     aria-label={label}
     {placeholder}
     {value}
-    oninput={(e) => oninput?.(e.currentTarget.value)}
+    oninput={input}
+    oncompositionstart={() => { composing = true }}
+    oncompositionend={async (e) => { composing = false; await reconcile(e.currentTarget) }}
     onkeydown={(e) => { if (e.key === 'Escape' && filtered) { e.preventDefault(); clear() } }}
   />
 

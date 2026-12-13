@@ -1,0 +1,81 @@
+export default PlayToggle;
+type PlayToggle = {
+    $on?(type: string, callback: (e: any) => void): () => void;
+    $set?(props: Partial<Props>): void;
+};
+declare const PlayToggle: import("svelte").Component<{
+    /**
+     * Voice identity in the shared owner.
+     */
+    voiceId?: string;
+    /**
+     * Stored or catalog voice name.
+     */
+    name?: string;
+    /**
+     * The host has a sample; no URL belongs in a glyph.
+     */
+    playable?: boolean;
+    /**
+     * The same window owner's snapshot as every other glyph.
+     */
+    playback?: import("./lib/types.js").PlaybackState | null;
+    /**
+     * Explicit play gesture, never selection or casting.
+     */
+    onplay?: () => void;
+    /**
+     * Explicit stop gesture for the active voice.
+     */
+    onstop?: () => void;
+    /**
+     * Excludes the glyph from Tab; the row supplies its keyboard action.
+     */
+    inRow?: boolean;
+    /**
+     * An unavailable action's accessible explanation.
+     */
+    disabledReason?: string;
+    /**
+     * Optional stored voice name inside a combined voice cell's whole target.
+     */
+    children?: import("svelte").Snippet;
+}, {}, "">;
+type Props = {
+    /**
+     * Voice identity in the shared owner.
+     */
+    voiceId?: string;
+    /**
+     * Stored or catalog voice name.
+     */
+    name?: string;
+    /**
+     * The host has a sample; no URL belongs in a glyph.
+     */
+    playable?: boolean;
+    /**
+     * The same window owner's snapshot as every other glyph.
+     */
+    playback?: import("./lib/types.js").PlaybackState | null;
+    /**
+     * Explicit play gesture, never selection or casting.
+     */
+    onplay?: () => void;
+    /**
+     * Explicit stop gesture for the active voice.
+     */
+    onstop?: () => void;
+    /**
+     * Excludes the glyph from Tab; the row supplies its keyboard action.
+     */
+    inRow?: boolean;
+    /**
+     * An unavailable action's accessible explanation.
+     */
+    disabledReason?: string;
+    /**
+     * Optional stored voice name inside a combined voice cell's whole target.
+     */
+    children?: import("svelte").Snippet;
+};

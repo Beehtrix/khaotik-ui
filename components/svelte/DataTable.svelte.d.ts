@@ -2,6 +2,8 @@ export default DataTable;
 type DataTable = {
     $on?(type: string, callback: (e: any) => void): () => void;
     $set?(props: Partial<Props>): void;
+} & {
+    focus: () => Promise<boolean>;
 };
 declare const DataTable: import("svelte").Component<{
     /**
@@ -115,7 +117,9 @@ declare const DataTable: import("svelte").Component<{
      * The `data-ui-id` prefix (audit §3.14).
      */
     uiId?: string;
-}, {}, "">;
+}, {
+    focus: () => Promise<boolean>;
+}, "">;
 type Props = {
     /**
      * Every row. Only the window is rendered.

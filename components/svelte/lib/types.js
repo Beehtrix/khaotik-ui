@@ -97,6 +97,40 @@
  */
 
 /**
+ * A snapshot from one window's sample playback owner. No URL is retained in it.
+ * @typedef {Object} PlaybackState
+ * @property {string | null} id The active or failed voice, or null after stop.
+ * @property {'stopped'|'busy'|'playing'|'error'|'unavailable'} state
+ * @property {number} elapsedMs Measured elapsed time, bounded by a known duration.
+ * @property {number | null} durationMs Measured finite positive duration; null until known.
+ * @property {string | null} error Safe user-facing reason, never a native error message or URL.
+ */
+
+/** @typedef {{id: string, kind: 'narrator'|'character'}} CastTarget */
+/**
+ * A confirmed stored voice, independent of whether the current catalog still offers it.
+ * @typedef {Object} CastVoice
+ * @property {string} voiceId
+ * @property {string} name The stored name, never replaced with an absent catalog lookup.
+ * @property {boolean} playable Host-resolved sample availability.
+ */
+/**
+ * One supplied story role. Narrator and character identities are never interconverted.
+ * @typedef {Object} CastRole
+ * @property {string} id
+ * @property {'narrator'|'character'} kind
+ * @property {string} name
+ * @property {string} [subtitle]
+ * @property {number} [lines] Absent is not zero.
+ * @property {number} [scenes] Absent is not zero.
+ * @property {CastVoice} [voice] The previous confirmed voice, also while pending.
+ * @property {'named'|'notCast'|'reading'|'unknown'} state
+ * @property {boolean} [pending]
+ */
+/** @typedef {{kind: 'loaded'} | {kind: 'loading'} | {kind: 'failed', message: string}} CastReadStatus */
+/** @typedef {{tone: StatusTone, text: string, action?: {label: string, run: () => void}}} CastNote */
+
+/**
  * A casting profile from the host's catalog slice.
  * @typedef {Object} Voice
  * @property {string} id
@@ -112,7 +146,7 @@
  * @property {string} [provider] Display name; also what the provider filter groups by.
  * @property {string} [providerId] Matched against `providerStatus` to resolve render-readiness.
  * @property {string} [qualityTier] `premium` (compared case-insensitively) marks the voice premium; anything else reads as standard.
- * @property {string} [sampleURL] Without it the audition button renders disabled.
+ * @property {string} [sampleURL] Without it PlayToggle shows a no-sample dash; retained AudioPlayback-based prototypes disable play when their source is absent.
  */
 
 /**

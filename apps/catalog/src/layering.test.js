@@ -250,6 +250,7 @@ const LAYERING = {
 
   ConfirmDialog: { overlay: true },
   Menu: { overlay: true },
+  FacetMenu: { overlay: true },
   Popover: { overlay: true },
   Sheet: { overlay: true },
   Toasts: { overlay: true },

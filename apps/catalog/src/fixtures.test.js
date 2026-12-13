@@ -137,7 +137,7 @@ describe('fixture registry placement', () => {
     expect(SECTION_GROUPS.foundation).toEqual(['adopted'])
     const foundation = fixtures.filter((f) => f.section === 'foundation').map((f) => f.name)
     expect(foundation.sort()).toEqual(
-      ['ConfirmDialog', 'EditableField', 'Menu', 'SegmentedControl', 'Toggle'],
+      ['ConfirmDialog', 'EditableField', 'FacetMenu', 'Menu', 'SegmentedControl', 'Toggle'],
     )
     // The tell is the import, not the look: every one of these wraps a
     // dependency. If a fixture lands here without one, it was authored.
@@ -168,7 +168,7 @@ describe('fixture registry placement', () => {
     // layer-2 test is provenance, so adopting a primitive is what promotes a
     // component to this shelf.
     expect(fixtures.filter((f) => f.group === 'adopted').map((f) => f.name))
-      .toEqual(['EditableField', 'Menu', 'SegmentedControl', 'Toggle', 'ConfirmDialog'])
+      .toEqual(['FacetMenu', 'EditableField', 'Menu', 'SegmentedControl', 'Toggle', 'ConfirmDialog'])
   })
 
   // The visualisations had no shelf, so they were placed one at a time and
@@ -335,7 +335,7 @@ describe('the Screens section follows the app', () => {
   const APP_STRUCTURE = [
     'launcherWindow', 'splashWindow', 'setupWindow', 'settingsWindow', 'projectSettingsWindow', 'voicesWindow', 'resourcesWindow',
     'activityWindow', 'problemReportWindow', 'projectWindow', 'dataLayer', 'storyAtlas', 'storyPlayer',
-    'storyScreenplay', 'characters', 'scenes', 'places', 'objects', 'images', 'audio', 'review',
+    'storyCast', 'storyScreenplay', 'characters', 'scenes', 'places', 'objects', 'images', 'audio', 'review',
   ]
   const groupOf = (name) => fixtures.find((f) => f.name === name)?.group
 

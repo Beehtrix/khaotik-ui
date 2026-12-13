@@ -191,7 +191,9 @@
     else if (bottom > scrollTop + height) scrollTop = Math.max(0, bottom - height)
     if (scroller) scroller.scrollTop = scrollTop
     await tick()
-    scroller?.querySelector(`[data-item="${i}"]`)?.focus?.()
+    const row = scroller?.querySelector(`[data-item="${i}"]`)
+    row?.focus?.()
+    return Boolean(row && row === row.ownerDocument.activeElement)
   }
 
   /** @param {number} i */
@@ -202,12 +204,30 @@
     void reveal(i)
   }
 
+  /** Focus pinned row `k` without changing controlled selection. @param {number} k */
+  async function focusPinned(k) {
+    await tick()
+    const row = grid?.querySelector(`[data-pinned="${k}"]`)
+    row?.focus?.()
+    return Boolean(row && row === row.ownerDocument.activeElement)
+  }
+
   /** Select pinned row `k` and focus it. @param {number} k */
   async function askPinned(k) {
     const id = rowKey(pinned[k])
     if (id !== selected) onselect?.(id)
+    await focusPinned(k)
+  }
+
+  /** Reveal/focus the visible selection, otherwise the first pinned/body row or empty grid. Never selects or opens. @returns {Promise<boolean>} Whether the target actually received DOM focus. */
+  export async function focus() {
+    if (pinnedAt >= 0) return focusPinned(pinnedAt)
+    if (selectedItem >= 0) return reveal(selectedItem)
+    if (pinned.length) return focusPinned(0)
+    if (rowItems.length) return reveal(rowItems[0])
     await tick()
-    grid?.querySelector(`[data-pinned="${k}"]`)?.focus?.()
+    grid?.focus()
+    return Boolean(grid && grid === grid.ownerDocument.activeElement)
   }
 
   /** @type {HTMLDivElement | undefined} */
@@ -512,7 +532,7 @@
     height: auto;
     min-height: var(--table-row);
   }
-  .table--measured .table__cell {
+  .table--measured .table__cell:not(:has(:global(button))) {
     padding-block: calc((var(--table-row) - 1lh) / 2);
   }
   .table__subtitle {
@@ -530,7 +550,6 @@
   .table--wrap .table__cell {
     white-space: normal;
     overflow-wrap: anywhere;
-    padding-block: calc((var(--table-row) - 1lh) / 2);
   }
   .table__cell:has(:global(button)) {
     position: relative;

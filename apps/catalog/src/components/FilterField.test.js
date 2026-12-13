@@ -92,6 +92,61 @@ describe('accessible name', () => {
   })
 })
 
+describe('controlled editing (#181)', () => {
+  it('restores a rejected edit without changing focus or the surviving caret', async () => {
+    const oninput = vi.fn()
+    render(FilterField, { props: { value: 'Accepted', oninput } })
+    const input = screen.getByRole('searchbox')
+    if (!(input instanceof HTMLInputElement)) throw new Error('Expected native search input')
+    input.focus()
+    input.value = 'Requested'
+    input.setSelectionRange(3, 5, 'backward')
+    await fireEvent.input(input)
+    expect(oninput).toHaveBeenCalledExactlyOnceWith('Requested')
+    expect(input).toHaveValue('Accepted')
+    expect(input).toHaveFocus()
+    expect([input.selectionStart, input.selectionEnd, input.selectionDirection]).toEqual([3, 5, 'backward'])
+  })
+
+  it('does not freeze native typing without a handler or mutate its accepted clear state', async () => {
+    render(FilterField, { props: { value: 'Accepted', shown: 2, total: 4 } })
+    const input = screen.getByRole('searchbox')
+    await fireEvent.input(input, { target: { value: 'Native' } })
+    expect(input).toHaveValue('Native')
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+    expect(input).toHaveValue('Native')
+    expect(screen.getByText('2 of 4')).toBeInTheDocument()
+  })
+
+  it('accepts the latest deferred host value after overlapping rejected requests', async () => {
+    const oninput = vi.fn()
+    const { rerender } = render(FilterField, { props: { value: 'Confirmed', oninput } })
+    const input = screen.getByRole('searchbox')
+    await fireEvent.input(input, { target: { value: 'First' } })
+    expect(input).toHaveValue('Confirmed')
+    await fireEvent.input(input, { target: { value: 'Second' } })
+    await rerender({ value: 'Latest accepted' })
+    expect(input).toHaveValue('Latest accepted')
+    expect(oninput.mock.calls).toEqual([['First'], ['Second']])
+  })
+
+  it('does not truncate in-progress composition and reconciles rejection on completion', async () => {
+    const oninput = vi.fn()
+    render(FilterField, { props: { value: 'Confirmed', oninput } })
+    const input = screen.getByRole('searchbox')
+    input.focus()
+    await fireEvent.compositionStart(input)
+    await fireEvent.input(input, { target: { value: '途中' }, isComposing: true })
+    expect(input).toHaveValue('途中')
+    await fireEvent.input(input, { target: { value: '完成' }, isComposing: true })
+    expect(input).toHaveValue('完成')
+    await fireEvent.compositionEnd(input)
+    expect(input).toHaveValue('Confirmed')
+    expect(input).toHaveFocus()
+    expect(oninput.mock.calls).toEqual([['途中'], ['完成']])
+  })
+})
+
 describe('typing', () => {
   it('reports the new value', async () => {
     const oninput = vi.fn()

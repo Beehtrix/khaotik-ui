@@ -65,6 +65,7 @@ export const APP_GROUP_LABELS = {
   dataLayer: 'Data layer · Window',
   storyAtlas: 'Story · Atlas',
   storyPlayer: 'Story · Player',
+  storyCast: 'Story · Cast',
   storyScreenplay: 'Story · Screenplay',
   characters: 'Story · Characters',
   scenes: 'Story · Scenes',

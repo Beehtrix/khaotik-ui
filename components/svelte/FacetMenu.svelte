@@ -1,0 +1,58 @@
+<script>
+  import { MenuRoot, MenuTrigger, MenuPositioner, MenuContent, MenuCheckboxItem, MenuItem, MenuItemIndicator, MenuItemText } from '@ark-ui/svelte/menu'
+  import BodyPortal from './internal/BodyPortal.svelte'
+  import Icon from './Icon.svelte'
+  /**
+   * @typedef {Object} Props
+   * @property {string} [label] Served field's name, e.g. Tone.
+   * @property {readonly string[]} [options] Distinct nonempty supplied values; the host decides whether to offer the facet.
+   * @property {readonly string[]} [values] Controlled checked values. Selection never locally commits.
+   * @property {(values: string[]) => void} [onselect] Reports a check, Any or Clear.
+   */
+  /** @type {Props} */
+  let { label = '', options = [], values = [], onselect = undefined } = $props()
+  const shown = $derived(values.length ? values.join(', ') : 'Any')
+  let open = $state(false)
+  /** @type {HTMLButtonElement | null} */
+  let trigger = $state(null)
+  /** @param {{ value: string }} detail */
+  function restoreAfterSelection({ value }) {
+    if (value !== 'any' && value !== 'clear') return
+    // Ark's pointer-focus frame can run after its microtask restores the trigger.
+    requestAnimationFrame(() => {
+      if (open || !trigger?.isConnected) return
+      const active = trigger.ownerDocument.activeElement
+      if (active !== trigger && active !== trigger.ownerDocument.body && active?.id !== trigger.getAttribute('aria-controls')) return
+      trigger.focus({ preventScroll: true })
+    })
+  }
+  /** @param {string} value @param {boolean} checked */
+  function choose(value, checked) { onselect?.(checked ? [...values.filter((item) => item !== value), value] : values.filter((item) => item !== value)) }
+</script>
+
+<MenuRoot onOpenChange={(detail) => { open = detail.open }} onSelect={restoreAfterSelection} positioning={{ placement: 'bottom-start', gutter: 4 }}>
+  <MenuTrigger bind:ref={trigger} class="facet-menu__trigger" aria-label="{label}: {shown}"><span>{label}: {shown}</span><Icon name="caret-down" /></MenuTrigger>
+  <BodyPortal>
+    <MenuPositioner>
+      <MenuContent class="facet-menu__content" aria-label={label}>
+        <MenuItem value="any" onclick={() => onselect?.([])} class="facet-menu__item">Any</MenuItem>
+        {#each options as value (value)}
+          <MenuCheckboxItem value="v_{encodeURIComponent(value)}" valueText={value} bind:checked={() => values.includes(value), (checked) => choose(value, checked)} closeOnSelect={false} class="facet-menu__item">
+            <span class="facet-menu__check"><MenuItemIndicator><Icon name="check" /></MenuItemIndicator></span><MenuItemText>{value}</MenuItemText>
+          </MenuCheckboxItem>
+        {/each}
+        <MenuItem value="clear" onclick={() => onselect?.([])} class="facet-menu__item">Clear</MenuItem>
+      </MenuContent>
+    </MenuPositioner>
+  </BodyPortal>
+</MenuRoot>
+
+<style>
+  :global(.facet-menu__trigger) { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 28px; padding: 0 var(--spacing-xs); box-sizing: border-box; border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); font: inherit; font-size: var(--caption-size); color: var(--text-primary); background: var(--surface-raised); }
+  :global(.facet-menu__trigger:focus-visible) { outline: var(--size-stroke-focus) solid var(--border-focus); outline-offset: calc(-1 * var(--size-stroke-focus)); }
+  :global(.facet-menu__content) { max-height: var(--available-height, 50vh); max-width: var(--available-width, 90vw); min-width: 160px; overflow-y: auto; box-sizing: border-box; padding: var(--spacing-2xs); background: var(--surface-raised); color: var(--text-primary); border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); z-index: 40; }
+  :global(.facet-menu__item) { display: flex; gap: var(--spacing-xs); align-items: center; padding: var(--spacing-2xs) var(--spacing-xs); min-height: 24px; font-size: var(--caption-size); box-sizing: border-box; overflow-wrap: anywhere; }
+  :global(.facet-menu__item[data-highlighted]) { background: var(--surface-base); }
+  .facet-menu__check { display: inline-flex; width: 16px; flex: none; }
+  @media (pointer: coarse) { :global(.facet-menu__item) { min-height: 32px; } }
+</style>

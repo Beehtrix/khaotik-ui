@@ -360,6 +360,45 @@ absence; unit fixture results are not provider or workflow execution certificate
 Everything is **props-driven**. No component fetches, imports a data file, or
 writes anything. Persistence is always the consuming app's job.
 
+### Controlled Cast collections and listening
+
+- `CastTable` takes every supplied role, tagged `kind: 'narrator' | 'character'`.
+  Selection and callbacks use **both kind and id**; the narrator is pinned, not
+  inferred from a character id. Counts may be absent. Read failures remain Unknown.
+- `VoiceBrowser` reports candidate selection, explicit open, play and filter
+  requests. It searches supplied text, including dropped columns, and offers
+  multi-check `FacetMenu` filters only for supplied fields with two distinct
+  nonempty values. Selection and listening never cast. Touch casts by button only.
+- `CastBar` renders the confirmed stored voice and candidate, one explicit Cast
+  action and optional Remove voice. The host owns candidate reset on role change,
+  admission/refusal notes, confirmed writes, retry and Undo. Omit `onuncast` when
+  removal is not offered; listening remains usable when writing is disabled.
+- `CastingSummary` shows a stored voice/read state and a host-supplied `castHref`.
+  It has no chooser or inferred route. `PlayToggle` is a view of shared playback,
+  never an independent player. Row glyphs are outside Tab; their rows own keys.
+
+Create **one playback owner per window**, and share its snapshot with every
+browser, role, bar and summary glyph. The plain-JavaScript deep entry has its own
+shipped declaration and can be imported outside a browser:
+
+```js
+import { createPlayback } from '@khaos-machine/khaotik-ui/components/svelte/lib/playback.js'
+
+const owner = createPlayback()
+const unsubscribe = owner.subscribe(snapshot => { /* update the host view */ })
+await owner.play(voice.id, voice.sampleURL, { label: voice.name })
+owner.stop() // also on workspace exit
+unsubscribe()
+owner.dispose() // on window destruction
+```
+
+The owner interrupts the previous attempt and ignores its late promises and
+media events. It uses actual browser metadata, not invented duration/waveforms.
+Pass refreshed URLs per gesture; never persist them or attach bearer headers.
+The host owns Engine adapters, permissions, catalog refresh and retry policy.
+The catalog's local diagnostic host and bundled khaosd clips prove neither
+Engine V2/narrator persistence nor provider/Alpine listening acceptance.
+
 ## 5. The conventions that will bite you
 
 ### The story's tables select by id
@@ -389,6 +428,13 @@ draws depends on whether the handler is what makes something a control:
   fixture; a silent trap in an app. If a control responds on hover but nothing
   happens on click, check that you passed the handler at all before you go
   looking for a bug.
+
+With an `oninput` handler, `FilterField` is controlled: typing and Clear/Escape
+request strings; only the host's accepted `value` commits text and filtering.
+Rejected edits reconcile after the host update; deferred props eventually show
+the latest authoritative text. In-progress composition is not reset. Immediate
+local acceptance retains normal typing. Omitting the handler intentionally
+preserves native typing; Clear still does not mutate the accepted prop or counts.
 
 ### Editable fields report the value
 

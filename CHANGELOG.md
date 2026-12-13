@@ -18,6 +18,25 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.218.0] — Unreleased
+
+### Added
+
+- Controlled Cast collections: VoiceBrowser, CastTable, CastBar, CastingSummary,
+  multi-check FacetMenu and PlayToggle (#175). Hosts own confirmed casts,
+  selection, filters, admission and retry. Narrator identities are kind-tagged.
+- One-window sample playback owner with shared snapshots, interruption, stale
+  promise/event protection and disposal; explicit JavaScript deep-entry types.
+- Public DataTable `focus()` reveals and focuses without selecting or opening.
+
+### Fixed
+
+- Handler-equipped FilterField restores host-confirmed text after rejected edits
+  (#181), preserving no-handler native typing and in-progress composition.
+
+This version is prepared source, not a published release. The coordinated next
+release also includes the separately reviewed inspector work.
+
 ## [0.217.0] — 2026-12-12
 
 ### Added

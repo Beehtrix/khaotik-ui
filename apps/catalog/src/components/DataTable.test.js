@@ -4,6 +4,7 @@ import DataTable from '@khaos-machine/khaotik-ui/components/svelte/DataTable.sve
 import { rowWindow, visibleRows, flattenGroups, itemOffsets, offsetWindow, trackFloor } from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js'
 import * as table from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js'
 import { createRawSnippet } from 'svelte'
+import tableSource from '@khaos-machine/khaotik-ui/components/svelte/DataTable.svelte?raw'
 
 // DataTable (data-layer plan K5, its named failing check; audit §2 item 2, §3.1
 // principle 5, §3.16, §4.1). Review rendered 1,912 rows and 151,287px of DOM. A table
@@ -65,6 +66,35 @@ describe('the row window (the failing check)', () => {
     expect(rowWindow(1912 * ROW, VIEWPORT, ROW, 1912, OVERSCAN)).toEqual({ start: 1912 - OVERSCAN, end: 1912 })
     expect(rowWindow(0, VIEWPORT, ROW, 5, OVERSCAN)).toEqual({ start: 0, end: 5 })
     expect(rowWindow(0, 0, ROW, 0, OVERSCAN)).toEqual({ start: 0, end: 0 })
+  })
+})
+
+describe('public focus without selection side effects (#175)', () => {
+  it('reveals and actually focuses an offscreen controlled selection', async () => {
+    const onselect = vi.fn(), onopen = vi.fn()
+    const { component, container } = render(DataTable, { props: { ...base, selected: 'occ-1500', onselect, onopen } })
+    expect(typeof component.focus).toBe('function')
+    expect(await component.focus()).toBe(true)
+    expect(container.querySelector('[data-ui-id="table.row.occ-1500"]')).toHaveFocus()
+    expect(container.querySelector('[data-scroller]').scrollTop).toBeGreaterThan(0)
+    expect(onselect).not.toHaveBeenCalled(); expect(onopen).not.toHaveBeenCalled()
+  })
+  it('focuses a selected pinned row or a visible fallback after filtering, without changing selection', async () => {
+    const onselect = vi.fn()
+    const { component, container, rerender } = render(DataTable, { props: { ...base, selected: 'narrator', onselect, pinned: [{ id: 'narrator', mention: 'Narrator' }] } })
+    expect(typeof component.focus).toBe('function')
+    expect(await component.focus()).toBe(true)
+    expect(container.querySelector('[data-pinned="0"]')).toHaveFocus()
+    await rerender({ pinned: [], selected: 'occ-1', filter: 'kitchen' })
+    expect(await component.focus()).toBe(true)
+    expect(container.querySelector('[data-ui-id="table.row.occ-2"]')).toHaveFocus()
+    expect(onselect).not.toHaveBeenCalled()
+  })
+  it('focuses the empty grid itself and reports actual DOM focus', async () => {
+    const { component } = render(DataTable, { props: { ...base, rows: [] } })
+    expect(typeof component.focus).toBe('function')
+    expect(await component.focus()).toBe(true)
+    expect(screen.getByRole('grid')).toHaveFocus()
   })
 })
 
@@ -271,6 +301,27 @@ describe('empty', () => {
 // Wrapped rows (data-layer Story fixes): a long line reads in full instead of ending in
 // "…", so rows differ in height. Each rendered row is measured once it lays out; a row
 // not yet measured counts as `rowHeight`, and the window is found over the running offsets.
+describe('text/control cell padding (#175)', () => {
+  const style = tableSource.split('<style>')[1].split('</style>')[0]
+  const rules = [...style.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+
+  it('excludes full-cell buttons from every measured or wrap text-padding rule', () => {
+    const paddingRules = rules.filter(([, selector, body]) => /table--(?:measured|wrap)/.test(selector) && /padding-block:/.test(body))
+    expect(paddingRules.length).toBeGreaterThan(0)
+    for (const [, selector] of paddingRules) {
+      expect(selector.trim()).toMatch(/\.table__cell:not\(:has\(:global\(button\)\)\)/)
+    }
+    expect(tableSource).toContain('wrap || columns.some((c) => c.subtitle)')
+  })
+
+  it('retains measured text padding and horizontal inset as positive controls', () => {
+    expect(style).toMatch(/\.table--measured\s+\.table__cell[^{}]*\{\s*padding-block: calc\(\(var\(--table-row\) - 1lh\) \/ 2\);/)
+    expect(style).toMatch(/\.table__header,\s*\.table__cell\s*\{\s*padding: 0 var\(--spacing-xs\);/)
+    expect(style).toMatch(/\.table--wrap \.table__cell\s*\{[^{}]*white-space: normal;[^{}]*overflow-wrap: anywhere;/)
+    expect(style).toMatch(/\.table__cell:has\(:global\(button\)\)\s*\{[^{}]*align-self: stretch;[^{}]*padding: 0;/)
+  })
+})
+
 describe('wrapped rows', () => {
   it('offsets run over measured heights, estimating the rows not yet measured', () => {
     const measured = new Map([[1, 72], [3, 48]])

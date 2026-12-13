@@ -88,6 +88,11 @@ describe('the props schema, read out of the components', () => {
       // The Images and Audio destinations' records, peaks and resolved URLs: the engine's or
       // the host's, never typed in.
       'AudioSide.recording', 'AudioTable.peaks',
+      // Cast's authoritative host state/identity, admission notes and shared playback snapshots.
+      // These are runtime inputs, not literal authoring controls.
+      'CastBar.candidate', 'CastBar.current', 'CastBar.note', 'CastBar.playback',
+      'CastTable.playback', 'CastTable.selected', 'CastTable.status',
+      'CastingSummary.playback', 'CastingSummary.voice',
       // Engine's character analysis and its madeBy, read by lib/character-analysis.js: the
       // engine's, never typed in.
       'CharacterAnalysis.analysis', 'CharacterAnalysis.madeBy',
@@ -142,6 +147,7 @@ describe('the props schema, read out of the components', () => {
       'PlaceStructure.areaKinds',
       'PlaceTable.standings',
       'PlaceViewer.definition',
+      'PlayToggle.playback',
       // The composition item's character id → name map: a map, never typed in.
       'Player.characters',
       // Engine's story summary, `GET /v0/stories/{storyId}`: the engine's, never typed in.
@@ -190,6 +196,7 @@ describe('the props schema, read out of the components', () => {
       'StoryPlayback.portraits', 'StoryPlayer.characters', 'StoryPlayer.waveforms',
       // Resolved image URLs keyed by the host's reference ids: no literal control.
       'SubjectImages.urls',
+      'VoiceBrowser.facets', 'VoiceBrowser.playback', 'VoiceBrowser.status',
     ])
   })
 

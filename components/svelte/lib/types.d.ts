@@ -96,6 +96,85 @@ export type Service = {
     log_path?: string;
 };
 /**
+ * A snapshot from one window's sample playback owner. No URL is retained in it.
+ */
+export type PlaybackState = {
+    /**
+     * The active or failed voice, or null after stop.
+     */
+    id: string | null;
+    state: "stopped" | "busy" | "playing" | "error" | "unavailable";
+    /**
+     * Measured elapsed time, bounded by a known duration.
+     */
+    elapsedMs: number;
+    /**
+     * Measured finite positive duration; null until known.
+     */
+    durationMs: number | null;
+    /**
+     * Safe user-facing reason, never a native error message or URL.
+     */
+    error: string | null;
+};
+export type CastTarget = {
+    id: string;
+    kind: "narrator" | "character";
+};
+/**
+ * A confirmed stored voice, independent of whether the current catalog still offers it.
+ */
+export type CastVoice = {
+    voiceId: string;
+    /**
+     * The stored name, never replaced with an absent catalog lookup.
+     */
+    name: string;
+    /**
+     * Host-resolved sample availability.
+     */
+    playable: boolean;
+};
+/**
+ * One supplied story role. Narrator and character identities are never interconverted.
+ */
+export type CastRole = {
+    id: string;
+    kind: "narrator" | "character";
+    name: string;
+    subtitle?: string;
+    /**
+     * Absent is not zero.
+     */
+    lines?: number;
+    /**
+     * Absent is not zero.
+     */
+    scenes?: number;
+    /**
+     * The previous confirmed voice, also while pending.
+     */
+    voice?: CastVoice;
+    state: "named" | "notCast" | "reading" | "unknown";
+    pending?: boolean;
+};
+export type CastReadStatus = {
+    kind: "loaded";
+} | {
+    kind: "loading";
+} | {
+    kind: "failed";
+    message: string;
+};
+export type CastNote = {
+    tone: StatusTone;
+    text: string;
+    action?: {
+        label: string;
+        run: () => void;
+    };
+};
+/**
  * A casting profile from the host's catalog slice.
  */
 export type Voice = {
@@ -134,7 +213,7 @@ export type Voice = {
      */
     qualityTier?: string;
     /**
-     * Without it the audition button renders disabled.
+     * Without it PlayToggle shows a no-sample dash; retained AudioPlayback-based prototypes disable play when their source is absent.
      */
     sampleURL?: string;
 };

@@ -16,6 +16,13 @@ import StoryAtlas from '@khaos-machine/khaotik-ui/components/svelte/StoryAtlas.s
 import StoryAtlasCanvas from '@khaos-machine/khaotik-ui/components/svelte/StoryAtlasCanvas.svelte'
 import engineAtlas from './data/engine-v0/atlas.json'
 import { version as libraryVersion } from '../../../package.json'
+import VoiceBrowser from '@khaos-machine/khaotik-ui/components/svelte/VoiceBrowser.svelte'
+import CastBar from '@khaos-machine/khaotik-ui/components/svelte/CastBar.svelte'
+import CastTable from '@khaos-machine/khaotik-ui/components/svelte/CastTable.svelte'
+import CastingSummary from '@khaos-machine/khaotik-ui/components/svelte/CastingSummary.svelte'
+import PlayToggle from '@khaos-machine/khaotik-ui/components/svelte/PlayToggle.svelte'
+import FacetMenu from '@khaos-machine/khaotik-ui/components/svelte/FacetMenu.svelte'
+import CastWorkspaceFixture from './components/cast/CastWorkspaceFixture.svelte'
 import Menu from '@khaos-machine/khaotik-ui/components/svelte/Menu.svelte'
 import SegmentedControl from '@khaos-machine/khaotik-ui/components/svelte/SegmentedControl.svelte'
 import StatusPill from '@khaos-machine/khaotik-ui/components/svelte/StatusPill.svelte'
@@ -2390,6 +2397,12 @@ const atlasProps = {
   onBuildAppearance: () => {}, onDesignPlace: () => {}, onActivityChange: () => {}, onOpenActivity: () => {},
 }
 
+// Illustrative Cast states on Engine's character rows and khaosd's voice catalog.
+// No V2 casting/narrator/permission capture is implied; the local host owns diagnostic edits.
+const castRoles = engineCharacterRows.map((row) => ({ ...row, kind: 'character', state: 'unknown' }))
+const castVoice = voicesData[0] ? { voiceId: voicesData[0].id, name: voicesData[0].name, playable: Boolean(voicesData[0].sampleURL) } : null
+const castFacets = [...new Set(voicesData.map((voice) => voice.tone).filter(Boolean))]
+
 export const fixtures = [
   // The BrandKit, one screen per axis. It was a single scroll carrying five
   // sections; the palette alone is a 20-column comparison table, so "show me
@@ -2513,12 +2526,42 @@ export const fixtures = [
   {id:'picture-timing-review',name:'PictureTimingReview',section:'components',group:'inspectors',kind:'component',component: PictureTimingReview,examples:[{label:'No conflicts',props:{repair:null}}]},
   {id:'composer-export-dialog',name:'ComposerExportDialog',section: 'screens',group: 'dataLayer',kind:'component',component: ComposerExportDialog,examples:[{label: 'Empty',props:{open:true,target:'Choose a project'}}]},
   {
+    id: 'casting-summary', name: 'CastingSummary', kind: 'component', section: 'components', group: 'inspectors', component: CastingSummary,
+    examples: [
+      { label: 'Stored voice (illustrative; khaosd voice)', props: { state: 'named', voice: castVoice, castHref: '#diagnostic-cast' } },
+      { label: 'Empty', props: { state: 'notCast' } },
+      { label: 'No screenplay', props: { unavailable: true } },
+    ],
+  },
+  {
     id: 'scene-shot-planner', name: 'SceneShotPlanner', section: 'components', group: 'inspectors', kind: 'component', component: SceneShotPlanner, examples: [
       {label:'Ready to plan',props:{beatCount:6}},
       {label:'Focused planning workspace',props:{modal:true}},
       {label:'Planning',props:{beatCount:6,busy:true}},
       {label:'Proposed plan to review',props:{beatCount:6,plan:evictionPlan,sceneLabel:evictionTitle}},
       {label:'Planning unavailable',props:{disabled:true}},
+    ],
+  },
+  {
+    id: 'cast-table', name: 'CastTable', kind: 'component', section: 'screens', group: 'storyCast', component: CastTable,
+    examples: [
+      { label: 'Engine rows; cast unknown (illustrative state)', props: { roles: castRoles } },
+      { label: 'Empty', props: { roles: [] } },
+    ],
+  },
+  {
+    id: 'cast-bar', name: 'CastBar', kind: 'component', section: 'screens', group: 'storyCast', component: CastBar,
+    emptyNotApplicable: 'A bar describes one selected role; no selection is shown with no candidate.',
+    examples: [
+      { label: 'Current and candidate (illustrative; khaosd voices)', props: { role: engineCharacterRows[0]?.name, current: castVoice ?? 'unknown', candidate: voicesData[1] } },
+      { label: 'No candidate', props: { role: engineCharacterRows[0]?.name, current: 'unknown' } },
+    ],
+  },
+  {
+    id: 'cast-workspace', name: 'Cast workspace', kind: 'screen', section: 'screens', group: 'storyCast', component: CastWorkspaceFixture,
+    examples: [
+      { label: 'Controlled local host — illustrative; khaosd media, not Engine V2', props: { voices: voicesData, roles: castRoles } },
+      { label: 'Empty', props: { voices: [], roles: [] } },
     ],
   },
   { id: 'screenplay-actions', name: 'ScreenplayActions', section: 'screens', group: 'storyScreenplay', kind: 'component', component: ScreenplayActions, emptyNotApplicable: 'A row of actions holds no content to be empty of; with no changes they show disabled, as in the first example.', examples: [
@@ -2689,6 +2732,14 @@ export const fixtures = [
         { label: 'Time', text: `${timecode(44)} / ${timecode(storyDuration)}`, numeric: true },
       ) } },
       { label: 'Empty', props: { items: [] } },
+    ],
+  },
+  {
+    id: 'facet-menu', name: 'FacetMenu', kind: 'component', section: 'foundation', group: 'adopted', component: FacetMenu,
+    emptyNotApplicable: 'Hosts omit facets with fewer than two supplied distinct values.',
+    examples: [
+      { label: 'khaosd supplied tones', props: { label: 'Tone', options: castFacets } },
+      { label: 'Chosen (illustrative state)', props: { label: 'Tone', options: castFacets, values: castFacets.slice(0, 1) } },
     ],
   },
   {
@@ -2887,6 +2938,14 @@ export const fixtures = [
     examples: [
       { label: 'Labelled', props: { label: 'Logline' } },
       { label: 'No label', props: { label: '' } },
+    ],
+  },
+  {
+    id: 'play-toggle', name: 'PlayToggle', kind: 'component', section: 'components', group: 'media', component: PlayToggle,
+    emptyNotApplicable: 'A glyph describes one voice; no sample is its unavailable state.',
+    examples: [
+      { label: 'Stopped (illustrative state)', props: { voiceId: castVoice?.voiceId, name: castVoice?.name, playable: castVoice?.playable } },
+      { label: 'No sample (illustrative state)', props: { name: castVoice?.name, playable: false } },
     ],
   },
   {
@@ -3657,6 +3716,14 @@ export const fixtures = [
     id: 'command-menu', name: 'CommandMenu', kind: 'component', section: 'components', group: 'shell', component: CommandMenu,
     examples: [
       { label: 'Toolbar commands, one that cannot run (captured)', props: { commands: toolbarCommands } },
+    ],
+  },
+  {
+    id: 'voice-browser', name: 'VoiceBrowser', kind: 'component', section: 'components', group: 'lists', component: VoiceBrowser,
+    examples: [
+      { label: 'khaosd voices (not Engine V2)', props: { voices: voicesData } },
+      { label: 'Empty', props: { voices: [] } },
+      { label: 'Reading', props: { status: { kind: 'loading' } } },
     ],
   },
   {
