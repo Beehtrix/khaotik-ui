@@ -49,6 +49,17 @@ describe('PlayToggle (#175)', () => {
     await fireEvent.click(button); expect(onplay).not.toHaveBeenCalled()
   })
 
+  it('takes full host play/stop names (#189) and keeps the sample defaults without them', async () => {
+    const { rerender } = render(PlayToggle, { props: { ...props, name: 'Take 3', playLabel: 'Play Take 3, AI-generated', stopLabel: 'Stop Take 3, AI-generated' } })
+    expect(screen.getByRole('button')).toHaveAccessibleName('Play Take 3, AI-generated')
+    await rerender({ playback: { id: 'a', state: 'playing', elapsedMs: 0, durationMs: null, error: null } })
+    expect(screen.getByRole('button')).toHaveAccessibleName('Stop Take 3, AI-generated')
+    await rerender({ playLabel: '', stopLabel: '', name: 'A' })
+    expect(screen.getByRole('button')).toHaveAccessibleName("Stop A's sample")
+    await rerender({ playback: null })
+    expect(screen.getByRole('button')).toHaveAccessibleName("Play A's sample")
+  })
+
   it('keeps the full rectangular fine/coarse target, 16px glyph and reduced-motion elapsed rule in source', () => {
     const source = readFileSync(`${import.meta.dirname}/../../../../components/svelte/PlayToggle.svelte`, 'utf8')
     expect(source).toMatch(/font-size:\s*16px/)

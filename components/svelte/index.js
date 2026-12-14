@@ -91,6 +91,7 @@ export { default as SelectableRow } from './SelectableRow.svelte'
 // Lists — a collection of entities.
 export { default as ServiceStatusList } from './ServiceStatusList.svelte'
 export { default as TakeList } from './TakeList.svelte'
+export { default as TakeStack } from './TakeStack.svelte'
 
 // Composition — the interpreter for a composed document.
 //

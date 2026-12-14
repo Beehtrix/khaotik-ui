@@ -10,16 +10,19 @@
    * @property {() => void} [onstop] Explicit stop gesture for the active voice.
    * @property {boolean} [inRow] Excludes the glyph from Tab; the row supplies its keyboard action.
    * @property {string} [disabledReason] An unavailable action's accessible explanation.
+   * @property {string} [playLabel] The host's full accessible name for play ("Play Take 3, AI-generated"). Blank keeps "Play {name}'s sample".
+   * @property {string} [stopLabel] The host's full accessible name for stop. Blank keeps "Stop {name}'s sample".
    * @property {import('svelte').Snippet} [children] Optional stored voice name inside a combined voice cell's whole target.
    */
   /** @type {Props} */
-  let { voiceId = '', name = '', playable = false, playback = null, onplay = undefined, onstop = undefined, inRow = false, disabledReason = '', children = undefined } = $props()
+  let { voiceId = '', name = '', playable = false, playback = null, onplay = undefined, onstop = undefined, inRow = false, disabledReason = '', playLabel = '', stopLabel = '', children = undefined } = $props()
   const uid = $props.id()
   const same = $derived(playback?.id === voiceId)
   const playing = $derived(same && (playback?.state === 'playing' || playback?.state === 'busy'))
   const busy = $derived(playing && playback?.state === 'busy')
   const reason = $derived(disabledReason || (!playable ? `There's no sample of ${name} yet.` : same ? playback?.error ?? '' : ''))
   const unavailable = $derived(Boolean(disabledReason) || !playable)
+  const label = $derived(playing ? stopLabel || `Stop ${name}'s sample` : playLabel || `Play ${name}'s sample`)
   const progress = $derived(playing && playback?.durationMs && playback.durationMs > 0 ? Math.min(100, Math.max(0, playback.elapsedMs / playback.durationMs * 100)) : null)
   /** @param {MouseEvent} event */
   function activate(event) {
@@ -30,7 +33,7 @@
   }
 </script>
 
-<button type="button" class="play-toggle" aria-label="{playing ? 'Stop' : 'Play'} {name}'s sample" aria-pressed={playing} aria-busy={busy || undefined} aria-disabled={unavailable || undefined} aria-describedby={reason ? uid : undefined} title={reason || undefined} tabindex={inRow ? -1 : 0} onclick={activate} ondblclick={(event) => event.stopPropagation()}>
+<button type="button" class="play-toggle" aria-label={label} aria-pressed={playing} aria-busy={busy || undefined} aria-disabled={unavailable || undefined} aria-describedby={reason ? uid : undefined} title={reason || undefined} tabindex={inRow ? -1 : 0} onclick={activate} ondblclick={(event) => event.stopPropagation()}>
   {#if progress !== null}<span class="play-toggle__fill" data-elapsed style:width="{progress}%" aria-hidden="true"></span>{/if}
   <span class="play-toggle__glyph" aria-hidden="true">
     {#if !playable}–{:else}<Icon name={busy ? 'circle-notch' : same && playback?.state === 'error' ? 'warning-circle' : playing ? 'stop' : 'play'} />{/if}

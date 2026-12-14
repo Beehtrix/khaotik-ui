@@ -46,6 +46,7 @@ export { default as ProjectCard } from "./ProjectCard.svelte";
 export { default as SelectableRow } from "./SelectableRow.svelte";
 export { default as ServiceStatusList } from "./ServiceStatusList.svelte";
 export { default as TakeList } from "./TakeList.svelte";
+export { default as TakeStack } from "./TakeStack.svelte";
 export { default as Composed } from "./Composed.svelte";
 export { default as Dock } from "./Dock.svelte";
 export { default as SourceList } from "./SourceList.svelte";

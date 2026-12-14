@@ -18,6 +18,31 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.223.0] — Unreleased
+
+### Added
+
+- `TakeStack` (#189): one line's takes for Perform, a controlled view composed from
+  `PlayToggle` on the window's one playback owner, never a player of its own. Rows
+  come newest first in the host's order and names, each with its length (mono, or
+  "Duration unknown"), Chosen, a stale mark with the host's optional reason, the
+  direction (or "no direction"), the voice, and an optional provenance `caption`.
+  "Use this take" (`onchoose`) is on unchosen rows only; a `pending` row is
+  `aria-busy`, offers no second choose and says "Choosing…". A take's
+  `chooseReason` blocks its choose in the host's words, and its button stays
+  focusable and `aria-disabled`. Delete renders only with `ondelete`; a failed or
+  uncertain take's host actions only with `onaction`. One roving Tab stop: ↑↓ move,
+  Space plays or stops, Return chooses; every button stays a Tab stop and fires
+  only its own callback. Focus follows only a fresh ↑↓, never a later host move
+  once it has left the take. Each take is named by the host's accessible name and
+  described by its row state, so a screen reader announces it: Chosen, the stale
+  mark and its reason, a failed or uncertain take's problem text, why it can't be
+  played (unless that repeats the problem text), and why it can't be chosen or
+  "Choosing…". Length, direction and voice are metadata and stay visual. Chosen
+  moves only when the host answers.
+- `PlayToggle` takes optional host `playLabel`/`stopLabel` accessible names; without
+  them it keeps "Play {name}'s sample".
+
 ## [0.222.0] — Unreleased
 
 ### Added

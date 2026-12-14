@@ -185,6 +185,8 @@ const probe = [
   'export const _inspector: ComponentProps<typeof kit.CharacterSide> = { casting: _summary, onCast: id => { void id }, narrator: true }',
   'export const _glyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "voice", inRow: true, playback: _playbackOwner.state }',
   'export const _transport: ComponentProps<typeof kit.TransportStrip> = { state: "busy", playName: "Play from here: line 34", position: "Scene 1 of 2", elapsed: "0:42", skipped: 1, status: "stale", disabledReason: "", caption: "AI-generated", onplay: () => {}, onstop: () => {} }',
+  'export const _takeStack: ComponentProps<typeof kit.TakeStack> = { takes: [{ id: "t1", name: "Take 1", accessibleName: "Take 1, AI-generated", durationMs: null, playable: false, problem: { kind: "uncertain", text: "Unconfirmed", actions: [{ id: "check", label: "Check again" }] } }], chosenId: "t1", playback: _playbackOwner.state, caption: "Voices are AI-generated.", onplay: id => { void id }, onchoose: id => { void id }, onaction: (id, action) => { void id; void action }, onfocustake: id => { void id } }',
+  'export const _hostGlyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "t1", playLabel: "Play Take 1, AI-generated", stopLabel: "Stop Take 1, AI-generated" }',
   'export const _facet: ComponentProps<typeof kit.FacetMenu> = { label: "Tone", options: ["Firm", "Warm"], values: ["Firm"], onselect: values => { void values.length } }',
   '',
   // The named bindings have to be USED or `verbatimModuleSyntax`-style elision

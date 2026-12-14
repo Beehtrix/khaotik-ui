@@ -203,6 +203,8 @@ describe('the props schema, read out of the components', () => {
       'StoryPlayback.portraits', 'StoryPlayer.characters', 'StoryPlayer.waveforms',
       // Resolved image URLs keyed by the host's reference ids: no literal control.
       'SubjectImages.urls',
+      // TakeStack's shared playback snapshot: the window owner's, never typed in.
+      'TakeStack.playback',
       'VoiceBrowser.facets', 'VoiceBrowser.playback', 'VoiceBrowser.status',
     ])
   })

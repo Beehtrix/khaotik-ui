@@ -37,6 +37,14 @@ declare const PlayToggle: import("svelte").Component<{
      */
     disabledReason?: string;
     /**
+     * The host's full accessible name for play ("Play Take 3, AI-generated"). Blank keeps "Play {name}'s sample".
+     */
+    playLabel?: string;
+    /**
+     * The host's full accessible name for stop. Blank keeps "Stop {name}'s sample".
+     */
+    stopLabel?: string;
+    /**
      * Optional stored voice name inside a combined voice cell's whole target.
      */
     children?: import("svelte").Snippet;
@@ -74,6 +82,14 @@ type Props = {
      * An unavailable action's accessible explanation.
      */
     disabledReason?: string;
+    /**
+     * The host's full accessible name for play ("Play Take 3, AI-generated"). Blank keeps "Play {name}'s sample".
+     */
+    playLabel?: string;
+    /**
+     * The host's full accessible name for stop. Blank keeps "Stop {name}'s sample".
+     */
+    stopLabel?: string;
     /**
      * Optional stored voice name inside a combined voice cell's whole target.
      */
