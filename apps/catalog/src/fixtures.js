@@ -2580,6 +2580,8 @@ export const fixtures = [
     id: 'cast-table', name: 'CastTable', kind: 'component', section: 'screens', group: 'storyCast', component: CastTable,
     examples: [
       { label: 'Engine rows; cast unknown (illustrative state)', props: { roles: castRoles } },
+      // Cast legibility K4, ILLUSTRATIVE (D62/D74): the Narrator stays under the header with no characters.
+      { label: 'Narrator only, no characters (illustrative state)', props: { roles: [{ id: 'narrator', kind: 'narrator', name: 'Narrator', state: 'notCast' }] } },
       { label: 'Empty', props: { roles: [] } },
     ],
   },
@@ -2980,6 +2982,8 @@ export const fixtures = [
     examples: [
       { label: 'Stopped (illustrative state)', props: { voiceId: castVoice?.voiceId, name: castVoice?.name, playable: castVoice?.playable } },
       { label: 'No sample (illustrative state)', props: { name: castVoice?.name, playable: false } },
+      // Cast legibility K4 (provisional): the voice cell's label, wrapped at spaces and never ellipsized.
+      { label: 'Wrapping voice-cell label (illustrative state)', props: { voiceId: castVoice?.voiceId, name: castVoice?.name, playable: castVoice?.playable, wrapLabel: true, children: buttonLabel(castVoice?.name ?? '') } },
     ],
   },
   {
