@@ -48,6 +48,10 @@ declare const PlayToggle: import("svelte").Component<{
      * Optional stored voice name inside a combined voice cell's whole target.
      */
     children?: import("svelte").Snippet;
+    /**
+     * Provisional (Cast legibility). The label wraps at word boundaries and is never ellipsized; the glyph and label align to the start and the button grows with its cell. For a no-truncation table's voice cell. Default false: one line, ellipsized.
+     */
+    wrapLabel?: boolean;
 }, {}, "">;
 type Props = {
     /**
@@ -94,4 +98,8 @@ type Props = {
      * Optional stored voice name inside a combined voice cell's whole target.
      */
     children?: import("svelte").Snippet;
+    /**
+     * Provisional (Cast legibility). The label wraps at word boundaries and is never ellipsized; the glyph and label align to the start and the button grows with its cell. For a no-truncation table's voice cell. Default false: one line, ellipsized.
+     */
+    wrapLabel?: boolean;
 };

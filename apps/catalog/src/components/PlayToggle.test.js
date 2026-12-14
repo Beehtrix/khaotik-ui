@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/svelte'
 import { readFileSync } from 'node:fs'
 import PlayToggle from '@khaos-machine/khaotik-ui/components/svelte/PlayToggle.svelte'
+import { createRawSnippet } from 'svelte'
 
 const props = { voiceId: 'a', name: 'A', playable: true }
 describe('PlayToggle (#175)', () => {
@@ -72,5 +73,36 @@ describe('PlayToggle (#175)', () => {
     expect(source).toMatch(/prefers-reduced-motion:\s*reduce/)
     expect(source).toMatch(/border-radius:\s*0/)
     expect(source).not.toMatch(/new Audio|window\.addEventListener/)
+  })
+})
+
+// Cast legibility K4 (C2): CastTable's voice cell is a PlayToggle with the name as its label.
+describe('PlayToggle wrapLabel (Cast legibility K4)', () => {
+  const source = readFileSync(`${import.meta.dirname}/../../../../components/svelte/PlayToggle.svelte`, 'utf8')
+  const style = source.split('<style>')[1].split('</style>')[0]
+  const rule = (/** @type {string} */ selector) => new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`).exec(style)?.[1] ?? ''
+  const name = createRawSnippet(() => ({ render: () => '<span>Zubenelgenubi (General American)</span>' }))
+
+  it('the voice-cell label wraps and is never ellipsized', () => {
+    const { container } = render(PlayToggle, { props: { ...props, inRow: true, wrapLabel: true, children: name } })
+    const label = container.querySelector('.play-toggle__label--wrap')
+    expect(label).toHaveTextContent('Zubenelgenubi (General American)')
+    expect(label).not.toHaveClass('play-toggle__label')
+    expect(container.querySelector('button')).toHaveClass('play-toggle--wrap')
+    const wrapped = rule('.play-toggle__label--wrap')
+    expect(wrapped).toMatch(/white-space:\s*normal/)
+    expect(wrapped).toMatch(/overflow:\s*visible/)
+    expect(wrapped).toMatch(/text-overflow:\s*clip/)
+    expect(wrapped).toMatch(/overflow-wrap:\s*normal/)
+    expect(wrapped).not.toMatch(/ellipsis|nowrap|overflow:\s*hidden/)
+  })
+
+  it('keeps the default label markup and CSS unchanged', () => {
+    const { container } = render(PlayToggle, { props: { ...props, inRow: true, children: name } })
+    const label = container.querySelector('.play-toggle__label')
+    expect(label).toHaveTextContent('Zubenelgenubi (General American)')
+    expect(container.querySelector('.play-toggle__label--wrap')).toBeNull()
+    expect(container.querySelector('button')).not.toHaveClass('play-toggle--wrap')
+    expect(rule('.play-toggle__label').trim()).toBe('min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-start: var(--spacing-2xs);')
   })
 })
