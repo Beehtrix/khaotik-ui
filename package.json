@@ -30,6 +30,10 @@
       "types": "./components/svelte/lib/playback.d.ts",
       "default": "./components/svelte/lib/playback.js"
     },
+    "./components/svelte/lib/estimate.js": {
+      "types": "./components/svelte/lib/estimate.d.ts",
+      "default": "./components/svelte/lib/estimate.js"
+    },
     "./components/svelte/*": {
       "types": "./components/svelte/*.d.ts",
       "default": "./components/svelte/*"

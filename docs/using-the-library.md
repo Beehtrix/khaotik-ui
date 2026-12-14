@@ -94,9 +94,11 @@ The declarations are committed, and `npm run check-types` regenerates them into
 a temp directory and fails on any difference — so they cannot go stale against
 the components they describe. It runs in CI ahead of both publish paths. The
 `types` condition on `./components/svelte/*` maps `*` to `*.d.ts`, which is
-correct for the `.svelte` files that make up the public surface; the internal
-`components/svelte/lib/*.js` helpers are not part of it and are not typed
-through that entry.
+correct for the `.svelte` files that make up the public surface. The other
+`components/svelte/lib/*.js` helpers are internal and not part of it, except
+two plain-JavaScript deep entries that are public and ship their own
+declarations: `lib/playback.js` and `lib/estimate.js` (§4, "Controlled Cast
+collections and listening" and "Estimate labels").
 
 ## 2. The three stylesheets (all three are required)
 
@@ -418,6 +420,26 @@ Pass refreshed URLs per gesture; never persist them or attach bearer headers.
 The host owns Engine adapters, permissions, catalog refresh and retry policy.
 The catalog's local diagnostic host and bundled khaosd clips prove neither
 Engine V2/narrator persistence nor provider/Alpine listening acceptance.
+
+### Estimate labels
+
+Engine sends a price estimate as the shortest exact decimal string, or `null`.
+The plain-JavaScript deep entry `lib/estimate.js` turns it into the words a
+writer reads, with its own shipped declaration and no float:
+
+```js
+import { estimateLabels, ESTIMATE_CAPTION } from '@khaos-machine/khaotik-ui/components/svelte/lib/estimate.js'
+
+const labels = estimateLabels(usd) // usd: Engine's decimal string; null when there is no figure
+// labels.approx → "≈$0.00059", labels.about → "About $0.00059",
+// labels.words → "estimated 0.00059 dollars"; show ESTIMATE_CAPTION beside it
+```
+
+The figure shows two decimals, or as many as two significant figures need,
+rounded half up from Engine's own digits: "12.345" reads "12.35", "996" reads
+"996.00", "0.0392" reads "0.039" and "0" reads "0.00". It never shows a digit
+Engine did not send, beyond the rounding. `priceFigure(decimal)` returns the bare
+figure. Anything but a non-negative plain decimal string has no output.
 
 ### TransportStrip
 
