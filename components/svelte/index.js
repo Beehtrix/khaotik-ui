@@ -67,6 +67,7 @@ export { default as SpeechControls } from './SpeechControls.svelte'
 // Media — imagery and audio. Portrait documents the placeholder precedence.
 export { default as AudioPlayback } from './AudioPlayback.svelte'
 export { default as PlayToggle } from './PlayToggle.svelte'
+export { default as TransportStrip } from './TransportStrip.svelte'
 export { default as Waveform } from './Waveform.svelte'
 export { default as Gallery } from './Gallery.svelte'
 export { default as Portrait } from './Portrait.svelte'

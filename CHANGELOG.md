@@ -18,6 +18,15 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.221.0] — Unreleased
+
+### Added
+
+- Controlled `TransportStrip` (#188): host-labelled Play from here / Stop,
+  position, mono elapsed time, skipped count, neutral status word and caption.
+  One persistent button keeps focus across stopped, busy and playing states;
+  unavailable actions stay focusable with a visible, accessible reason.
+
 ## [0.220.0] — Unreleased
 
 ### Added

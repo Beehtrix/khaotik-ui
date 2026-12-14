@@ -177,6 +177,7 @@ const probe = [
   'export const _summary: ComponentProps<typeof kit.CastingSummary> = { state: "unknown", onretry: () => {}, castHref: "#host-owned" }',
   'export const _inspector: ComponentProps<typeof kit.CharacterSide> = { casting: _summary, onCast: id => { void id }, narrator: true }',
   'export const _glyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "voice", inRow: true, playback: _playbackOwner.state }',
+  'export const _transport: ComponentProps<typeof kit.TransportStrip> = { state: "busy", playName: "Play from here: line 34", position: "Scene 1 of 2", elapsed: "0:42", skipped: 1, status: "stale", disabledReason: "", caption: "AI-generated", onplay: () => {}, onstop: () => {} }',
   'export const _facet: ComponentProps<typeof kit.FacetMenu> = { label: "Tone", options: ["Firm", "Warm"], values: ["Firm"], onselect: values => { void values.length } }',
   '',
   // The named bindings have to be USED or `verbatimModuleSyntax`-style elision

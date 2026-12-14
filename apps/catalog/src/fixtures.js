@@ -21,6 +21,7 @@ import CastBar from '@khaos-machine/khaotik-ui/components/svelte/CastBar.svelte'
 import CastTable from '@khaos-machine/khaotik-ui/components/svelte/CastTable.svelte'
 import CastingSummary from '@khaos-machine/khaotik-ui/components/svelte/CastingSummary.svelte'
 import PlayToggle from '@khaos-machine/khaotik-ui/components/svelte/PlayToggle.svelte'
+import TransportStrip from '@khaos-machine/khaotik-ui/components/svelte/TransportStrip.svelte'
 import FacetMenu from '@khaos-machine/khaotik-ui/components/svelte/FacetMenu.svelte'
 import CastWorkspaceFixture from './components/cast/CastWorkspaceFixture.svelte'
 import Menu from '@khaos-machine/khaotik-ui/components/svelte/Menu.svelte'
@@ -2951,6 +2952,18 @@ export const fixtures = [
     examples: [
       { label: 'Stopped (illustrative state)', props: { voiceId: castVoice?.voiceId, name: castVoice?.name, playable: castVoice?.playable } },
       { label: 'No sample (illustrative state)', props: { name: castVoice?.name, playable: false } },
+    ],
+  },
+  {
+    // KP4 (#188). A controlled view: every state and word is the host's. The
+    // position, elapsed time, skips, status and names below are illustrative
+    // states (D62/D74); no captured story data is altered and no player runs.
+    id: 'transport-strip', name: 'TransportStrip', kind: 'component', section: 'components', group: 'media', component: TransportStrip,
+    examples: [
+      { label: 'Stopped (illustrative state)', props: { position: '66 lines · 5:12 chosen', playName: 'Play from here: chosen takes from line 34, AI-generated', caption: 'Voices are AI-generated.' } },
+      { label: 'Playing (illustrative state)', props: { state: 'playing', position: 'Scene 12 of 61 · line 34 of 66', elapsed: '0:42', skipped: 2, stopName: 'Stop the chosen takes, AI-generated', caption: 'Voices are AI-generated.' } },
+      { label: 'Busy, stale (illustrative state)', props: { state: 'busy', position: 'Scene 12 of 61 · line 35 of 66', elapsed: '0:47', status: 'stale' } },
+      { label: 'Unavailable (illustrative state)', props: { disabledReason: 'No line has a chosen take yet. Choose a take to play the story from here.' } },
     ],
   },
   {
