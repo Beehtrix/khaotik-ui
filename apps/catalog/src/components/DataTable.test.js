@@ -106,11 +106,29 @@ describe('public focus without selection side effects (#175)', () => {
   })
 })
 
-describe('current following without selection or focus changes (#186)', () => {
+// Cast legibility K3 repeats KP2's suite with a Narrator pinned in the body. A body
+// placement only takes effect with a pinned row, so the `body` run pins one: it mounts
+// inside the body rowgroup (`lead` more mounted rows) and moves every body row's
+// aria-rowindex down by `lead`. jsdom measures the pinned block as 0px tall, so the
+// scroll offsets are unchanged here; leadWindow carries that arithmetic and is tested
+// below. The `above` run keeps KP2's unpinned suite.
+describe.each(['above', 'body'])('current following without selection or focus changes (#186, pinned %s)', (pinnedPlacement) => {
   const row = (container, id) => container.querySelector(`[data-ui-id="table.row.${id}"]`)
   const entries = (container) => [...container.querySelectorAll('[role="grid"], [role="row"]')].filter((node) => node.tabIndex === 0)
   const controls = createRawSnippet(() => ({ render: () => '<span><button type="button">First action</button><button type="button">Last action</button></span>' }))
-  const props = { ...base, viewportHeight: 96, overscan: 0, selected: 'occ-0' }
+  const pinned = pinnedPlacement === 'body' ? [{ id: 'narrator', mention: 'Narrator' }] : []
+  const lead = pinned.length
+  const props = { ...base, viewportHeight: 96, overscan: 0, selected: 'occ-0', pinnedPlacement, pinned }
+
+  // Without a row action, cell controls stay native Tab stops (DataTable's cellControls),
+  // so a pinned row's come before the entry row, as any row above it would.
+  async function tabPastPinnedControls(user, container) {
+    for (const { id } of pinned) {
+      for (const control of row(container, id).querySelectorAll('button:not([tabindex="-1"])')) {
+        await user.tab(); expect(control).toHaveFocus()
+      }
+    }
+  }
 
   function bookends(container) {
     const before = document.createElement('button'), after = document.createElement('button')
@@ -128,6 +146,7 @@ describe('current following without selection or focus changes (#186)', () => {
     } })
     const { before } = bookends(container)
     await user.tab(); expect(before).toHaveFocus()
+    await tabPastPinnedControls(user, container)
     await user.tab(); expect(row(container, 'occ-0')).toHaveFocus()
     if (target === 'cell control') await user.tab()
     const focused = document.activeElement
@@ -144,9 +163,9 @@ describe('current following without selection or focus changes (#186)', () => {
       expect(row(container, 'occ-0')).toHaveAttribute('aria-selected', 'true')
       expect(container.querySelectorAll('[aria-selected="true"]')).toHaveLength(1)
       const mounted = dataRows(container)
-      expect(mounted).toHaveLength(5) // Four viewport rows plus only the focused row.
-      expect(new Set(mounted.map((node) => node.dataset.uiId)).size).toBe(5)
-      expect(row(container, current)).toHaveAttribute('aria-rowindex', String(Number(current.slice(4)) + 2))
+      expect(mounted).toHaveLength(5 + lead) // Four viewport rows plus only the focused row, after any pinned.
+      expect(new Set(mounted.map((node) => node.dataset.uiId)).size).toBe(5 + lead)
+      expect(row(container, current)).toHaveAttribute('aria-rowindex', String(Number(current.slice(4)) + 2 + lead))
     }
     expect(onselect).not.toHaveBeenCalled(); expect(onopen).not.toHaveBeenCalled(); expect(onspace).not.toHaveBeenCalled()
   })
@@ -163,6 +182,7 @@ describe('current following without selection or focus changes (#186)', () => {
     const { before, after } = bookends(container)
     const grid = screen.getByRole('grid')
     await user.tab(); expect(before).toHaveFocus()
+    await tabPastPinnedControls(user, container)
     await user.tab(); expect(row(container, 'occ-0')).toHaveFocus()
     if (!rowAction) {
       await user.tab()
@@ -188,7 +208,7 @@ describe('current following without selection or focus changes (#186)', () => {
     for (let n = 0; n < 20 && document.activeElement !== after; n += 1) await user.tab()
     expect(after).toHaveFocus()
     await waitFor(() => expect(selected).not.toBeInTheDocument())
-    expect(dataRows(container)).toHaveLength(4)
+    expect(dataRows(container)).toHaveLength(4 + lead)
     expect(entries(container)).toEqual([grid])
     // Chromium otherwise makes an overflow scroller a second, unnamed native Tab stop.
     expect(scroller).toHaveAttribute('tabindex', '-1')
@@ -274,7 +294,7 @@ describe('current following without selection or focus changes (#186)', () => {
     expect(current).toHaveAttribute('aria-selected', 'true')
     const displayed = flattenGroups(visibleRows(rows, columns, '', 'scene', -1), (row) => row.kind)
     const at = displayed.findIndex((item) => item.kind === 'row' && item.row.id === 'occ-0')
-    expect(current).toHaveAttribute('aria-rowindex', String(at + 2))
+    expect(current).toHaveAttribute('aria-rowindex', String(at + 2 + lead))
     const scroller = container.querySelector('[data-scroller]')
     expect(scroller.scrollTop).toBe((at + 1) * ROW - 96)
     // Filtering current out never clears the host's filter to manufacture a mark.
@@ -847,5 +867,101 @@ describe('hidden header labels (Cast legibility K2)', () => {
     const col = { key: 'mark', label: 'Current voice', width: '24px', fit: /** @type {const} */ ('content'), sortable: false, value: (/** @type {any} */ r) => r.v }
     expect(table.textTracks([{ ...col, labelHidden: true }], [{ v: 'ab' }], measure)).toEqual(['minmax(15px, 15px)'])
     expect(table.textTracks([col], [{ v: 'ab' }], measure)).toEqual(['minmax(50px, 92px)'])
+  })
+})
+
+// Cast legibility K3: the Narrator reads as a role, so its pinned row sits under the column
+// header, inside the body, and scrolls with it (K #81 sketch; §3.5).
+describe('pinned rows under the header (Cast legibility K3)', () => {
+  const narrator = { id: 'narrator', mention: 'Narrator' }
+  const props = { ...base, pinned: [narrator], pinnedPlacement: 'body', viewportHeight: 96, overscan: 0 }
+  const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const tabStops = (container) => [...container.querySelectorAll('[role="row"]')].filter((node) => node.tabIndex === 0)
+
+  it('pinned rows in the body follow the header, scroll with the body and keep their keyboard', async () => {
+    const onselect = vi.fn()
+    const { container, rerender } = render(DataTable, { props: { ...props, selected: 'occ-0', onselect } })
+    const body = container.querySelector('[data-body]')
+    const pinnedRow = container.querySelector('[data-pinned="0"]')
+    const header = container.querySelector('.table__head [role="row"]')
+    expect(body.contains(pinnedRow)).toBe(true)
+    expect(follows(header, pinnedRow)).toBe(true)
+    expect(header).toHaveAttribute('aria-rowindex', '1')
+    expect(pinnedRow).toHaveAttribute('aria-rowindex', '2')
+    expect(container.querySelector('[data-item="0"]')).toHaveAttribute('aria-rowindex', '3')
+    expect(container.querySelector('.table__pinned')).toBeNull()
+    const grid = screen.getByRole('grid')
+    await fireEvent.keyDown(grid, { key: 'ArrowUp' })
+    expect(onselect).toHaveBeenLastCalledWith('narrator')
+    await rerender({ selected: 'occ-5' })
+    await fireEvent.keyDown(grid, { key: 'Home' })
+    expect(onselect).toHaveBeenLastCalledWith('narrator')
+    await rerender({ sort: { key: 'scene', dir: -1 }, filter: 'kitchen' })
+    const first = body.querySelector('[role="row"]')
+    expect(first).toBe(container.querySelector('[data-pinned="0"]'))
+    expect(follows(first, container.querySelector('[data-item="0"]'))).toBe(true)
+    const kitchen = occurrences.filter((o) => o.mention === 'the kitchen').length
+    expect(grid).toHaveAttribute('aria-rowcount', String(1 + kitchen + 1))
+  })
+
+  it.each([
+    [{ kind: 'loaded' }, 'No objects.'],
+    [{ kind: 'loading' }, 'Reading…'],
+    [{ kind: 'failed', message: 'Couldn’t read the objects.' }, 'Couldn’t read the objects.'],
+  ])('body-pinned rows render with zero rows, while loading and on failure: %j', async (status, text) => {
+    const onselect = vi.fn(), onspace = vi.fn(), onopen = vi.fn(), onretry = vi.fn()
+    const { container, rerender } = render(DataTable, { props: { ...props, rows: [], status, empty: 'No objects.', onretry, onselect, onspace, onopen } })
+    const body = container.querySelector('[data-body]')
+    const pinnedRow = container.querySelector('[data-pinned="0"]')
+    const said = screen.getByText(text)
+    expect(body.contains(pinnedRow)).toBe(true)
+    expect(body.contains(said)).toBe(true)
+    expect(follows(pinnedRow, said)).toBe(true)
+    expect(pinnedRow).toHaveAttribute('aria-rowindex', '2')
+    expect(tabStops(container)).toEqual([pinnedRow])
+    if (status.kind === 'failed') expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    await fireEvent.click(pinnedRow)
+    expect(onselect).toHaveBeenLastCalledWith('narrator')
+    await rerender({ selected: 'narrator' })
+    await fireEvent.keyDown(screen.getByRole('grid'), { key: ' ' })
+    expect(onspace).toHaveBeenLastCalledWith('narrator')
+    await fireEvent.keyDown(screen.getByRole('grid'), { key: 'Enter' })
+    expect(onopen).toHaveBeenLastCalledWith('narrator')
+  })
+
+  it.each([{ kind: 'loaded' }, { kind: 'loading' }, { kind: 'failed', message: 'Couldn’t read the objects.' }])('the default placement keeps pinned rows above the header in every state (control): %j', async (status) => {
+    const onselect = vi.fn()
+    const { container } = render(DataTable, { props: { ...props, pinnedPlacement: undefined, rows: [], status, onselect } })
+    const pinnedRow = container.querySelector('[data-pinned="0"]')
+    expect(container.querySelector('.table__pinned').contains(pinnedRow)).toBe(true)
+    expect(container.querySelector('[data-body]').contains(pinnedRow)).toBe(false)
+    expect(pinnedRow).toHaveAttribute('aria-rowindex', '1')
+    expect(container.querySelector('.table__head [role="row"]')).toHaveAttribute('aria-rowindex', '2')
+    expect(tabStops(container)).toEqual([pinnedRow])
+    await fireEvent.click(pinnedRow)
+    expect(onselect).toHaveBeenLastCalledWith('narrator')
+  })
+
+  it('leadWindow: the body rows start below the pinned block, which scrolls away', () => {
+    expect(table.leadWindow(0, 96, 24)).toEqual({ scrollTop: 0, viewportHeight: 72 })
+    expect(table.leadWindow(10, 96, 24)).toEqual({ scrollTop: 0, viewportHeight: 82 })
+    expect(table.leadWindow(24, 96, 24)).toEqual({ scrollTop: 0, viewportHeight: 96 })
+    expect(table.leadWindow(100, 96, 24)).toEqual({ scrollTop: 76, viewportHeight: 96 })
+    expect(table.leadWindow(100, 96, 0)).toEqual({ scrollTop: 100, viewportHeight: 96 })
+    // A wrapped pinned subtitle grows the lead, and the window recomputes over it.
+    const offsets = itemOffsets(100, () => ROW, ROW)
+    const at = (lead) => { const v = table.leadWindow(48, 96, lead); return offsetWindow(offsets, v.scrollTop, v.viewportHeight, 0) }
+    expect(at(24)).toEqual({ start: 1, end: 5 })
+    expect(at(72)).toEqual({ start: 0, end: 3 })
+  })
+
+  it('draws no hairline under body-pinned rows; the header still follows the body sideways', async () => {
+    const style = tableSource.split('<style>')[1].split('</style>')[0]
+    expect(/\.table__lead\s*\{[^}]*border/.test(style)).toBe(false)
+    const { container } = render(DataTable, { props })
+    const body = container.querySelector('[data-body]')
+    body.scrollLeft = 40
+    await fireEvent.scroll(body)
+    expect(container.querySelector('.table__head').scrollLeft).toBe(40)
   })
 })

@@ -3829,6 +3829,9 @@ export const fixtures = [
       // Cast legibility K2 (provisional), ILLUSTRATIVE (D62/D74): a glyph column over captured lines, its
       // header text visually hidden but still the column header's accessible name.
       { label: 'Glyph column with a hidden header label (illustrative)', props: { rows: dialoguesData, columns: [{ key: 'selected', label: 'Selected line', width: '24px', sortable: false, labelHidden: true, value: (d) => (d.element_id === dialoguesData[3]?.element_id ? '●' : '') }, ...dialogueColumns], rowKey: (d) => d.element_id, label: 'Lines with a glyph column', selected: dialoguesData[3]?.element_id ?? '', viewportHeight: 480 } },
+      // Cast legibility K3 (provisional), ILLUSTRATIVE (D62/D74): the first captured line pinned under the
+      // header, inside the body, where it scrolls with the rows and reads as one of them.
+      { label: 'Pinned row under the header (illustrative)', props: { rows: dialoguesData.slice(1), pinned: dialoguesData.slice(0, 1), pinnedPlacement: 'body', columns: dialogueColumns, rowKey: (d) => d.element_id, label: 'Lines with a pinned first line', viewportHeight: 480 } },
       { label: 'No truncation, measured columns (captured)', props: { rows: dialoguesData, columns: [{ ...dialogueColumns[0], fit: 'content' }, { ...dialogueColumns[1], fit: 'fill' }, { ...dialogueColumns[2], fit: 'content', priority: 1 }], rowKey: (d) => d.element_id, label: 'Lines, never truncated', truncate: false, viewportHeight: 480 } },
     ],
   },

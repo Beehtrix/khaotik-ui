@@ -4,4 +4,4 @@ export function appearancePalette(choices: any): {
     color: any;
     hairColor: any;
 };
-export function appearanceCategory(key: any, form: any): "surface" | "body" | "face" | "hair" | "identity";
+export function appearanceCategory(key: any, form: any): "body" | "surface" | "face" | "hair" | "identity";

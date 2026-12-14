@@ -233,3 +233,17 @@ export function textTracks(columns, rows, measure) {
     return `minmax(${px(floor)}px, ${px(Math.max(floor, content))}px)`
   })
 }
+
+/**
+ * The body rows' own scroll offset and visible height when a block of `lead` px (DataTable's
+ * body-pinned rows) sits above them inside the same scroller: the block scrolls away first,
+ * and while any of it shows, it takes that much of the viewport.
+ * @param {number} scrollTop The scroller's offset.
+ * @param {number} viewportHeight The scroller's height.
+ * @param {number} lead The pinned block's height in px.
+ * @returns {{ scrollTop: number, viewportHeight: number }}
+ */
+export function leadWindow(scrollTop, viewportHeight, lead) {
+  const shown = Math.max(0, lead - Math.max(0, scrollTop))
+  return { scrollTop: Math.max(0, scrollTop - lead), viewportHeight: Math.max(0, viewportHeight - shown) }
+}
