@@ -18,6 +18,67 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.227.0] — Unreleased
+
+### Added
+
+- `FacetMenu` gets a filtered and grouped variant for long menus (#228). Above 12 distinct values it opens a popover
+  with a pinned filter field over a multi-select listbox, Any first and Clear last. The filter folds case and
+  diacritics; Space types and Enter toggles in the field; Esc clears the text and the active row, then closes. A
+  disabled no-match row sits between Any and Clear, and a polite status settles 500ms after typing stops. At 12 values
+  or fewer the menu stays the flat menu it was, its markup pinned by a snapshot.
+- `FacetMenu` takes four new optional props (#228). `groups` (`FacetGroup[]`) replaces `options` with options under
+  headings: a value is kept the first time it appears, and an emptied group is dropped. Headings show only in the
+  filtered variant, as sticky headings over named groups; a shorter menu lists the values flat, in group order.
+  `filterLabel` names the filter field (default `Filter ${label}`), `noMatch` is the line and status when nothing
+  matches (default "No options match."), and `matchCount` words the status for 1 or more matches (default "1 option"
+  / "{n} options"). `FacetGroup` is a typedef in `lib/types.js`; `lib/facet-filter.js` adds `filterFacetGroups`, the
+  matcher.
+- `VoiceBrowser` feeds groups to its facet menus (#228). A `VoiceField` may declare `group`, an accessor for the
+  heading a voice's value sits under, such as an accent under its language, and `ungrouped`, the heading for values
+  with no group (default "Other"). Named groups sort by name and the ungrouped heading goes last. A value takes the
+  group of the first voice in catalog order that carries it. `filterLabel`, `noMatch` and `matchCount` on a field pass to its `FacetMenu`.
+- The catalog adds FacetMenu "Grouped, long (illustrative state)" and VoiceBrowser "Long accents, grouped (diagnostic
+  traits)" (#228).
+- The playback owner takes an offset and a seek (#210, slice A). `play(id, url, { startMs })` and
+  `playSequence(items, { startMs, ... })` start that many milliseconds in; a sequence's `startMs` applies to
+  `items[0]` only, and if that item is skipped the next one starts at 0. `seek(ms)` moves the playing item and returns
+  `true`; with nothing playing (stopped, failed, unavailable, resolving a URL, in a gap or disposed) it returns
+  `false` and touches nothing. An invalid `startMs` or `seek` value (negative, `NaN`, infinite, not a number) throws
+  `RangeError` synchronously, before anything is interrupted.
+- The offset contract (#210). The offset is applied once the media's metadata has loaded; before that, a seek
+  replaces the pending offset. Until the offset is applied, `elapsedMs` reads the requested offset, and keeps it if
+  the attempt ends first (`unavailable`, or `error` from a failed URL, play or load). Browsers fire `durationchange`
+  first, so a snapshot can carry `durationMs` while the offset is still pending. An offset or seek at or past the
+  item's duration is a natural end: a single play stops, and a sequence waits its gap and moves on. An item whose
+  `startMs` is at or past its end ends naturally at its metadata, without firing `onadvance` or `onskip`. To mean "the
+  end of this item", clamp to `durationMs`. The owner has no pause: pause is stop plus resume, reading `elapsedMs`
+  before `stop()` and resuming with `startMs`. The guide's playback owner section shows the pattern.
+
+### Changed
+
+- **Upgrading changes Tone's menu (#228).** Every facet with more than 12 values takes the filtered variant, with no
+  opt-out. Tone, with 22 values in Alpine's catalog, now opens a filter field over a flat list instead of the short
+  menu it opened under 0.226.0.
+- `DataTable` type-ahead follows the macOS list convention, in single-select and multi-select (#234). Within 700ms,
+  successive letters refine one search from the row it began on, so typing "line" lands on the first row starting
+  with "line". One letter pressed again and again cycles through the rows that start with it. With no focus, or focus
+  on a pinned row, the search starts before the first body row. Any other navigation ends the search: the move keys
+  and their Shift forms, ⌘A, and a click on a row or scene header. This supersedes 0.226.0's note that type-ahead
+  searches the whole prefix again from the row the previous letter found.
+
+### Fixed
+
+- `DataTable`'s multi-select keeps at most the latest 32 unechoed reports in each of its queues, selection and focus
+  (#233). A host that never echoes, such as the catalog fixture, grew them without bound. A host that echoes in order
+  with at most 32 reports outstanding loses nothing. The echo of a dropped report settles the oldest kept report with
+  the same value, if there is one, together with every report before it; only if none has that value is it the host's
+  own move or replacement. Past the cap, the table may briefly follow stale echoes until the host catches up.
+- The late-echo limits are documented in the guide and in the `selection` and `focused` JSDoc (#233): a report the
+  host folds into no change (focus from A to B and back to A) leaves a stale entry, so a later host move to that value
+  is read as its echo and not adopted. 0.226.0's "echo both back or nothing moves" was imprecise and is replaced:
+  without a focus echo, the move keys still walk on from the table's latest report while the ring stays put.
+
 ## [0.226.0] — Unreleased
 
 ### Added
