@@ -68,7 +68,8 @@
     "assets",
     "docs/using-the-library.md",
     "docs/design/README.md",
-    "docs/design/changing-the-kit.md"
+    "docs/design/changing-the-kit.md",
+    "CHANGELOG.md"
   ],
   "publishConfig": {
     "access": "public"

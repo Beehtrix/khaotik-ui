@@ -364,6 +364,11 @@ const fresh = mkdtempSync(join(tmpdir(), 'khaotik-consumer-'))
 try {
   const run = (cmd, args) => execFileSync(cmd, args, { cwd: fresh, encoding: 'utf8', stdio: 'pipe' })
   const tarball = join(fresh, run('npm', ['pack', ROOT, '--silent']).trim().split('\n').pop())
+  // npm adds README, LICENSE and package.json on its own, but not the
+  // changelog, and the changelog tells consumers to read it (#229).
+  const packed = run('tar', ['-tzf', tarball]).split('\n')
+  if (packed.includes('package/CHANGELOG.md')) notes.push('the packed tarball ships CHANGELOG.md')
+  else fail('the packed tarball does not ship CHANGELOG.md — add it to package.json "files"')
   mkdirSync(join(fresh, 'src'))
   writeFileSync(join(fresh, 'package.json'), '{"name":"consumer","private":true,"type":"module"}')
   writeFileSync(

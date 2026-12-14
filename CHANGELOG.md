@@ -6,7 +6,7 @@ the library follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 This file tracks the **library**, which ships under the `lib-*` tag prefix. Each
 `lib-*` tag also publishes the **catalog** to GitHub Pages, and the catalog
-reports the library version — see [AGENTS.md](AGENTS.md), "Releases". Until
+reports the library version — see [AGENTS.md](https://github.com/khaos-machine/khaotik-ui/blob/main/AGENTS.md), "Releases". Until
 0.178.3 the catalog was a separately versioned desktop app; it is retired
 (D95).
 
