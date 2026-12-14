@@ -18,6 +18,26 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.229.0] — Unreleased
+
+### Added
+
+- `VoiceBrowser` takes three props for a host outside Cast, such as a voice library (#250). Each defaults to what Cast
+  draws, so Cast passes none and is unchanged by them. `castColumns` (default `true`): when `false`, neither the
+  Current voice column nor "Used in this story" is drawn, and `marks` draws nothing; the reserved keys (`play`,
+  `current`, `name`, `used`) stay reserved. `loadingLabel` (default "Reading the voices…") is passed to `DataTable`.
+  `empty` (default "Engine offers no voices to cast.") is what a loaded, unfiltered, empty catalog says; a filtered
+  empty table still says "No voices match.".
+- `voiceColumns` takes an optional fourth argument, `{ castColumns }` (#250), defaulting to `true`.
+- The catalog adds VoiceBrowser "As a library, no Cast columns (diagnostic traits)" and "As a library, empty" (#250).
+
+### Changed
+
+- **Behaviour change:** `VoiceBrowser` draws its "n of m" count only while its read is loaded or rows are shown
+  (#250), for every host, Cast included. A read in progress with no rows, whether the first read or a re-read of an
+  empty list, or a failed read with no rows, shows no count where it showed "0 of 0". A re-read or a failed read that
+  keeps its rows still shows the count, and a loaded empty list still shows "0 of 0".
+
 ## [0.228.0] — Unreleased
 
 ### Added
