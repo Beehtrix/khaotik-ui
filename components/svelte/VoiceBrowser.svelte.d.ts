@@ -52,7 +52,7 @@ declare const VoiceBrowser: import("svelte").Component<{
      */
     onstop?: () => void;
     /**
-     * Controlled search across every supplied text field, even dropped columns.
+     * Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
      */
     query?: string;
     /**
@@ -131,7 +131,7 @@ type Props = {
      */
     onstop?: () => void;
     /**
-     * Controlled search across every supplied text field, even dropped columns.
+     * Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
      */
     query?: string;
     /**

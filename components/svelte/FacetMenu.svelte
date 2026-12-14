@@ -8,10 +8,14 @@
    * @property {readonly string[]} [options] Distinct nonempty supplied values; the host decides whether to offer the facet.
    * @property {readonly string[]} [values] Controlled checked values. Selection never locally commits.
    * @property {(values: string[]) => void} [onselect] Reports a check, Any or Clear.
+   * @property {'list' | 'count'} [summary] Provisional (Cast legibility). How the trigger names the chosen values: `list` (default) joins them all; `count` lists up to two and then says "3 chosen", keeping every value in the accessible name ("Tone: 3 chosen: Bright, Firm, Warm").
    */
   /** @type {Props} */
-  let { label = '', options = [], values = [], onselect = undefined } = $props()
-  const shown = $derived(values.length ? values.join(', ') : 'Any')
+  let { label = '', options = [], values = [], onselect = undefined, summary = 'list' } = $props()
+  const listed = $derived(values.length ? values.join(', ') : 'Any')
+  const counted = $derived(summary === 'count' && values.length > 2)
+  const shown = $derived(counted ? `${values.length} chosen` : listed)
+  const named = $derived(counted ? `${shown}: ${listed}` : shown)
   let open = $state(false)
   /** @type {HTMLButtonElement | null} */
   let trigger = $state(null)
@@ -31,7 +35,7 @@
 </script>
 
 <MenuRoot onOpenChange={(detail) => { open = detail.open }} onSelect={restoreAfterSelection} positioning={{ placement: 'bottom-start', gutter: 4 }}>
-  <MenuTrigger bind:ref={trigger} class="facet-menu__trigger" aria-label="{label}: {shown}"><span>{label}: {shown}</span><Icon name="caret-down" /></MenuTrigger>
+  <MenuTrigger bind:ref={trigger} class="facet-menu__trigger" aria-label="{label}: {named}"><span>{label}: {shown}</span><Icon name="caret-down" /></MenuTrigger>
   <BodyPortal>
     <MenuPositioner>
       <MenuContent class="facet-menu__content" aria-label={label}>
@@ -48,7 +52,9 @@
 </MenuRoot>
 
 <style>
-  :global(.facet-menu__trigger) { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 28px; padding: 0 var(--spacing-xs); box-sizing: border-box; border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); font: inherit; font-size: var(--caption-size); color: var(--text-primary); background: var(--surface-raised); }
+  :global(.facet-menu__trigger) { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 28px; padding: 0 var(--spacing-xs); box-sizing: border-box; border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); font: inherit; font-size: var(--caption-size); color: var(--text-primary); background: var(--surface-raised); max-width: 100%; text-align: start; }
+  /* The trigger wraps at word boundaries rather than overflowing a narrow filter row. */
+  :global(.facet-menu__trigger > span) { min-width: 0; white-space: normal; overflow-wrap: normal; }
   :global(.facet-menu__trigger:focus-visible) { outline: var(--size-stroke-focus) solid var(--border-focus); outline-offset: calc(-1 * var(--size-stroke-focus)); }
   :global(.facet-menu__content) { max-height: var(--available-height, 50vh); max-width: var(--available-width, 90vw); min-width: 160px; overflow-y: auto; box-sizing: border-box; padding: var(--spacing-2xs); background: var(--surface-raised); color: var(--text-primary); border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); z-index: 40; }
   :global(.facet-menu__item) { display: flex; gap: var(--spacing-xs); align-items: center; padding: var(--spacing-2xs) var(--spacing-xs); min-height: 24px; font-size: var(--caption-size); box-sizing: border-box; overflow-wrap: anywhere; }

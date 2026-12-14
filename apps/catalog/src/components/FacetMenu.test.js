@@ -97,3 +97,24 @@ describe('controlled FacetMenu (#175)', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 })
+
+// Cast legibility K5: an opt-in count summary keeps a facet's trigger short (label in name).
+describe('FacetMenu summary (Cast legibility K5)', () => {
+  const options = ['Bright', 'Firm', 'Warm']
+  it.each([
+    [[], 'Tone: Any', 'Tone: Any'],
+    [['Firm'], 'Tone: Firm', 'Tone: Firm'],
+    [['Firm', 'Warm'], 'Tone: Firm, Warm', 'Tone: Firm, Warm'],
+    [['Bright', 'Firm', 'Warm'], 'Tone: 3 chosen', 'Tone: 3 chosen: Bright, Firm, Warm'],
+  ])('summary="count" with %j shows %s, named %s', (values, text, name) => {
+    render(FacetMenu, { props: { label: 'Tone', options, values, summary: 'count' } })
+    const trigger = screen.getByRole('button', { name })
+    expect(trigger.textContent?.trim()).toBe(text)
+  })
+
+  it('without the prop, every chosen value is listed, as before', () => {
+    render(FacetMenu, { props: { label: 'Tone', options, values: ['Bright', 'Firm', 'Warm'] } })
+    const trigger = screen.getByRole('button', { name: 'Tone: Bright, Firm, Warm' })
+    expect(trigger.textContent?.trim()).toBe('Tone: Bright, Firm, Warm')
+  })
+})
