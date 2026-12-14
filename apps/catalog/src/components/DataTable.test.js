@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import DataTable from '@khaos-machine/khaotik-ui/components/svelte/DataTable.svelte'
@@ -429,6 +429,132 @@ describe('selection and the keyboard', () => {
     const { container } = render(DataTable, { props: { ...base, onopen } })
     await fireEvent.click(container.querySelector('[data-ui-id="table.row.occ-3"]'))
     expect(onopen).not.toHaveBeenCalled()
+  })
+})
+
+// Type-ahead refines (khaotik-ui#234), the macOS list convention: within the timeout, letters
+// refine one search from the row it began on; one letter pressed again and again cycles through
+// its rows; after the timeout a new search starts. The host echoes every ask, as Alpine does.
+describe('type-ahead refining (#234)', () => {
+  const names = ['Apple', 'Lamp', 'Line one', 'Linear', 'Line two', 'Lid', 'Zed']
+  const rows = names.map((name, i) => ({ id: `r${i}`, name }))
+  const props = { rows, columns: [{ key: 'name', label: 'Name', width: '1fr', value: (r) => r.name }], rowKey: (r) => r.id, label: 'Names', viewportHeight: VIEWPORT, rowHeight: ROW, overscan: OVERSCAN }
+
+  afterEach(() => vi.useRealTimers())
+
+  /** A single-select host that echoes each ask back as `selected`; `type` types each letter. */
+  function echoing(selected = 'r0') {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const onselect = vi.fn()
+    const view = render(DataTable, { props: { ...props, selected, onselect } })
+    const type = async (letters) => {
+      for (const k of letters) {
+        await fireEvent.keyDown(screen.getByRole('grid'), { key: k })
+        if (onselect.mock.lastCall) await view.rerender({ selected: onselect.mock.lastCall[0] })
+      }
+    }
+    return { onselect, type, at: () => onselect.mock.lastCall?.[0] }
+  }
+
+  it('refines: "line" lands on the first row starting with "line" after where the search began', async () => {
+    const t = echoing()
+    await t.type('li')
+    expect(t.at()).toBe('r2')
+    await t.type('ne')
+    expect(t.at()).toBe('r2')
+  })
+
+  it('one letter pressed again and again cycles through its rows, wrapping', async () => {
+    const t = echoing()
+    const seen = []
+    for (let n = 0; n < 6; n += 1) {
+      await t.type('l')
+      seen.push(t.at())
+    }
+    expect(seen).toEqual(['r1', 'r2', 'r3', 'r4', 'r5', 'r1'])
+  })
+
+  it('a pause past the timeout starts a new search from the focused row', async () => {
+    const t = echoing()
+    await t.type('li')
+    expect(t.at()).toBe('r2')
+    vi.advanceTimersByTime(699)
+    await t.type('n')
+    expect(t.at()).toBe('r2') // still refining "lin"
+    vi.advanceTimersByTime(701)
+    await t.type('li')
+    expect(t.at()).toBe('r3') // a new "li" search from r2
+  })
+
+  it('no match leaves the focus where it is', async () => {
+    const t = echoing('r3')
+    await t.type('q')
+    expect(t.onselect).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(701)
+    await t.type('lx')
+    expect(t.at()).toBe('r4') // "l" moved on from r3; "lx" found nothing and stayed
+    expect(t.onselect).toHaveBeenCalledTimes(1)
+  })
+
+  // The search origin (#234): with no focus, or focus on a pinned row, the search starts before the
+  // first body row, so row 0 is a candidate; a second "a" row proves it is found first, not last.
+  describe('search origin', () => {
+    const fruit = ['Apple', 'Lamp', 'Avocado', 'Lid'].map((name, i) => ({ id: `f${i}`, name }))
+    const pinned = [{ id: 'narrator', name: 'Narrator' }]
+    const typeA = async (selected, extra = {}) => {
+      const onselect = vi.fn()
+      render(DataTable, { props: { ...props, rows: fruit, selected, onselect, ...extra } })
+      await fireEvent.keyDown(screen.getByRole('grid'), { key: 'a' })
+      return onselect
+    }
+
+    it('with no focus, the first row is found', async () => {
+      expect(await typeA('')).toHaveBeenLastCalledWith('f0')
+    })
+
+    it('with focus on a pinned row, the first row is found', async () => {
+      expect(await typeA('narrator', { pinned })).toHaveBeenLastCalledWith('f0')
+    })
+
+    it('with focus on the first row, its letter cycles on to the next match', async () => {
+      expect(await typeA('f0')).toHaveBeenLastCalledWith('f2')
+    })
+  })
+
+  // Any navigation that is not type-ahead ends the search (#234 review, N1): the next letter starts
+  // a fresh search from the new focus. "l" from r0 lands on Lamp (r2) and began at r0; resuming that
+  // search, "li" would jump back to Line (r3); a fresh "i" from the new focus finds Ivy (r6).
+  describe('navigation ends the search', () => {
+    const words = ['Apple', 'Iris', 'Lamp', 'Line', 'Log', 'Lute', 'Ivy', 'Zed'].map((name, i) => ({ id: `r${i}`, name }))
+    function words1() {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const onselect = vi.fn()
+      const view = render(DataTable, { props: { ...props, rows: words, selected: 'r0', onselect } })
+      const echo = async () => { if (onselect.mock.lastCall) await view.rerender({ selected: onselect.mock.lastCall[0] }) }
+      const press = async (k) => { await fireEvent.keyDown(screen.getByRole('grid'), { key: k }); await echo() }
+      const click = async (id) => { await fireEvent.click(view.container.querySelector(`[data-ui-id="table.row.${id}"]`)); await echo() }
+      return { press, click, at: () => onselect.mock.lastCall?.[0] }
+    }
+
+    it('arrow keys: the next letter searches from the new focus', async () => {
+      const t = words1()
+      await t.press('l')
+      expect(t.at()).toBe('r2')
+      for (let n = 0; n < 3; n += 1) await t.press('ArrowDown')
+      expect(t.at()).toBe('r5')
+      await t.press('i') // within the timeout
+      expect(t.at()).toBe('r6')
+    })
+
+    it('a click: the next letter searches from the clicked row', async () => {
+      const t = words1()
+      await t.press('l')
+      expect(t.at()).toBe('r2')
+      await t.click('r5')
+      expect(t.at()).toBe('r5')
+      await t.press('i') // within the timeout
+      expect(t.at()).toBe('r6')
+    })
   })
 })
 

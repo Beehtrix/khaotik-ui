@@ -228,11 +228,102 @@ describe('keyboard (macOS convention)', () => {
 
   it('type-ahead selects the found row alone', async () => {
     const t = host({ focused: 'l0', selection: new Set(['l0', 'l1']) })
-    // One letter: each further letter searches on from the table's latest focus, as type-ahead
-    // always has from the focused row, so "line" would walk l1 to l4 (host echo or not).
-    await key('l'); await key(' ')
+    // "line" refines one search from where it began (#234), so it lands on l1, not l4.
+    for (const k of 'line') await key(k)
+    await key(' ')
     // Space is a host action, never type-ahead or a toggle.
     expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l1']))
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l1')
+  })
+
+  const typeRows = ['Apple', 'Line one', 'Lamp', 'Linear', 'Lid'].map((text, i) => ({ id: `l${i}`, text, scene: 'S' }))
+
+  it('type-ahead refines before a late echo, from the table’s latest focus report (#234)', async () => {
+    const t = host({ rows: typeRows, focused: 'l0' })
+    await key('l'); await key('i') // typed quickly; the host echoes neither yet
+    expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l1']))
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l1')
+    await t.echo()
+    await key('n')
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l1')
+    expect(t.picked()).toEqual(['l1'])
+  })
+
+  it('type-ahead cycles one letter from the latest focus report, echo or not (#234)', async () => {
+    const t = host({ rows: typeRows, focused: 'l0', selection: new Set(['l0']) })
+    await key('l'); await key('l') // no echo between
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l2')
+    expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l2']))
+    await t.echo()
+    await key('l')
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l3')
+    expect(t.picked()).toEqual(['l3'])
+  })
+
+  // The search origin (#234): no focus, or focus on a pinned row, searches from before the first
+  // body row; a second "a" row proves row 0 is found first, not last.
+  const fruitRows = ['Apple', 'Lamp', 'Avocado', 'Lid'].map((text, i) => ({ id: `l${i}`, text, scene: 'S' }))
+  const fruitPinned = [{ id: 'narrator', text: 'Narrator', scene: '' }]
+
+  it('type-ahead with no focus finds the first row (#234)', async () => {
+    const t = host({ rows: fruitRows })
+    await key('a')
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l0')
+    expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l0']))
+  })
+
+  it('type-ahead with focus on a pinned row finds the first row (#234)', async () => {
+    const t = host({ rows: fruitRows, pinned: fruitPinned, focused: 'narrator' })
+    await key('a')
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l0')
+    expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l0']))
+  })
+
+  it('type-ahead with focus on the first row cycles on to the next match (#234)', async () => {
+    const t = host({ rows: fruitRows, focused: 'l0' })
+    await key('a')
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l2')
+    expect(t.onselection).toHaveBeenLastCalledWith(new Set(['l2']))
+  })
+
+  // Any navigation that is not type-ahead ends the search (#234 review, N1): "l" from l0 lands on
+  // Lamp (l2) and began at l0; resuming it, "li" would jump back to Line (l3); a fresh "i" from the
+  // new focus finds Ivy (l6).
+  const wordRows = ['Apple', 'Iris', 'Lamp', 'Line', 'Log', 'Lute', 'Ivy', 'Zed'].map((text, i) => ({ id: `l${i}`, text, scene: 'S' }))
+  const typedThen = async (between, extra = {}) => {
+    const t = host({ rows: wordRows, focused: 'l0', selection: new Set(['l0']), ...extra })
+    await key('l'); await t.echo()
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l2')
+    await between(t)
+    await key('i'); await t.echo() // within the timeout
+    return t
+  }
+
+  it('arrow keys end a type-ahead search: the next letter searches from the new focus (#234)', async () => {
+    const t = await typedThen(async (t) => { for (let n = 0; n < 3; n += 1) { await key('ArrowDown'); await t.echo() } })
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l6')
+    expect(t.picked()).toEqual(['l6'])
+  })
+
+  it('Shift-arrow keys end a type-ahead search (#234)', async () => {
+    const t = await typedThen(async (t) => { for (let n = 0; n < 3; n += 1) { await key('ArrowDown', { shiftKey: true }); await t.echo() } })
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l6')
+  })
+
+  it('⌘A ends a type-ahead search: the next letter searches from the focus (#234)', async () => {
+    const t = await typedThen(async (t) => { await key('a', { ctrlKey: true }); await t.echo() })
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l6')
+  })
+
+  it('a click ends a type-ahead search: the next letter searches from the clicked row (#234)', async () => {
+    const t = await typedThen(async (t) => { await fireEvent.click(t.row('l5')); await t.echo() })
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l6')
+    expect(t.picked()).toEqual(['l6'])
+  })
+
+  it('a scene header click ends a type-ahead search: the next letter searches from its first row (#234)', async () => {
+    const t = await typedThen(async (t) => { await fireEvent.click(t.group('S')); await t.echo() }, { groupBy: (r) => r.scene })
+    expect(t.onfocuschange).toHaveBeenLastCalledWith('l1') // a fresh "i" from l0 finds Iris
   })
 
   it('⌘A selects every row passing the filters, off-screen included, and replaces the selection', async () => {

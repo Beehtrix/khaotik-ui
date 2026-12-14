@@ -454,11 +454,13 @@
    */
   function pick(e, id, focusRow) {
     if (!multiselect) {
+      endTypeAhead()
       if (id !== selected) onselect?.(id)
       if (openOnClick) onopen?.(id)
       return
     }
     if (within(e, CONTROLS)) return
+    endTypeAhead()
     const plain = !e.shiftKey && !toggleKey(e)
     if (e.shiftKey && rowIds.includes(id)) extendTo(id)
     else if (toggleKey(e) || within(e, '[data-check]')) toggle([id], id)
@@ -493,6 +495,7 @@
    */
   function pickScene(e, g) {
     if (!multiselect) return
+    endTypeAhead()
     // A group always holds at least one row: flattenGroups builds groups from rows.
     const scene = sceneRows(g)
     const ids = scene.map(keyAt)
@@ -651,14 +654,25 @@
   const MOVES = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']
 
   let typed = ''
+  /** The row the search in progress began from. */
+  let typedFrom = ''
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let typedTimer
+  /** Any navigation that is not type-ahead ends the search: the next letter starts afresh (#234). */
+  function endTypeAhead() {
+    clearTimeout(typedTimer)
+    typed = ''
+  }
 
-  /** The next row after the focused one whose first column starts with `text`, wrapping. @param {string} text */
-  function typeAhead(text) {
+  /**
+   * The next row after row `origin` whose first column starts with `text`, wrapping. An origin that
+   * is no body row (none, or a pinned row) searches from before the first body row (#234).
+   * @param {string} text @param {string} origin
+   */
+  function typeAhead(text, origin) {
     const first = columns[0]
     if (!first || rowItems.length === 0) return -1
-    const from = Math.max(0, rowItems.indexOf(fromItem))
+    const from = rowItems.findIndex((i) => keyAt(i) === origin)
     for (let step = 1; step <= rowItems.length; step += 1) {
       const i = rowItems[(from + step) % rowItems.length]
       const item = items[i]
@@ -674,6 +688,7 @@
     // and the anchor stay; the new selection becomes the base.
     if (multiselect && toggleKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
       e.preventDefault()
+      endTypeAhead()
       const next = new Set(rowIds)
       base = new Set(next)
       report(next)
@@ -689,6 +704,7 @@
       }
       return
     }
+    if (MOVES.includes(e.key)) endTypeAhead()
     const at = rowItems.indexOf(fromItem)
     const page = Math.max(1, Math.floor(height / effectiveRowHeight) - 1)
     /** @type {number | null} */
@@ -714,9 +730,13 @@
       return
     } else if (e.key.length === 1 && e.key !== ' ') {
       clearTimeout(typedTimer)
+      if (typed === '') typedFrom = fromId
       typed += e.key.toLowerCase()
       typedTimer = setTimeout(() => (typed = ''), 700)
-      const hit = typeAhead(typed)
+      // The macOS list convention (#234): one letter pressed again and again cycles on from the
+      // focus; any other text refines the search from the row it began on.
+      const cycling = [...typed].every((c) => c === typed[0])
+      const hit = cycling ? typeAhead(typed[0], fromId) : typeAhead(typed, typedFrom)
       if (hit >= 0) ask(hit)
       return
     }
