@@ -22,7 +22,8 @@
   // count, indeterminate otherwise. The bar sits outside the live region, so a clock that
   // ticks every second is never announced; the live region names the running jobs once.
   // Its Cancel exists only when the host passes one: the host offers it only where the
-  // engine can stop that job. Time left is the host's projection — the bar formats it
+  // engine can stop that job, and names it with `cancelLabel` when the stop is not immediate
+  // (KP10, #193). Time left is the host's projection — the bar formats it
   // (`lib/duration.js`, the card's formatter) and never computes one.
   import Icon from './Icon.svelte'
   import { budgetSpent, budgetText, dollars } from './lib/budget.js'
@@ -41,6 +42,7 @@
    * @property {number} [elapsedMs] How long the job has run.
    * @property {number} [remainingMs] The host's projection. Omit until there is one.
    * @property {() => void} [cancel] Present only when the host can stop the job; adds a Cancel button.
+   * @property {string} [cancelLabel] The Cancel button's text, in the host's words, when "Cancel" would say more than the engine does: "Stop after these lines" for a job that finishes what is in flight. Unset or empty, it reads "Cancel".
    */
 
   /**
@@ -92,6 +94,7 @@
   const active = $derived(jobs[0] ?? null)
   const others = $derived(jobs.slice(1))
   const count = $derived(active ? validCount(active.progress) : null)
+  const cancelText = $derived(active?.cancelLabel || 'Cancel')
   const elapsed = $derived(active ? formatElapsed(active.elapsedMs ?? NaN) : '')
   const remaining = $derived.by(() => {
     const text = active ? formatRemaining(active.remainingMs ?? NaN) : ''
@@ -193,7 +196,7 @@
       {#if elapsed}<span class="status__count status__time">{elapsed}</span>{/if}
       {#if remaining}<span class="status__time">{remaining}</span>{/if}
       {#if active.cancel}
-        <button type="button" class="status__button" data-ui-id="{uiId}.cancel" aria-label="Cancel {active.label}" onclick={() => active.cancel?.()}>Cancel</button>
+        <button type="button" class="status__button" data-ui-id="{uiId}.cancel" aria-label="{cancelText} {active.label}" onclick={() => active.cancel?.()}>{cancelText}</button>
       {/if}
     </div>
   {/if}

@@ -123,6 +123,28 @@ describe('StatusBar', () => {
     expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull()
   })
 
+  // KP10 (#193): a job whose stop is not immediate says so, e.g. Perform's "Stop after these
+  // lines", where the lines in flight finish first (sign-off §2 honesty condition).
+  it('a job’s cancelLabel replaces the fixed "Cancel", in the text and the accessible name', async () => {
+    const cancel = vi.fn()
+    render(StatusBar, { props: { engine, jobs: [{ id: 'j1', label: 'Performing lines', cancel, cancelLabel: 'Stop after these lines' }] } })
+    const button = screen.getByRole('button', { name: 'Stop after these lines Performing lines' })
+    expect(button.textContent).toBe('Stop after these lines')
+    expect(screen.queryByRole('button', { name: /^Cancel/ })).toBeNull()
+    await fireEvent.click(button)
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+
+  it('a cancelLabel without a cancel draws no button: the host still decides whether the job can stop', () => {
+    render(StatusBar, { props: { engine, jobs: [{ id: 'j1', label: 'Performing lines', cancelLabel: 'Stop after these lines' }] } })
+    expect(screen.queryByRole('button', { name: /Stop after these lines/ })).toBeNull()
+  })
+
+  it('an empty cancelLabel falls back to "Cancel", so the button is never blank', () => {
+    render(StatusBar, { props: { engine, jobs: [{ id: 'j1', label: 'Adjudication', cancel: () => {}, cancelLabel: '' }] } })
+    expect(screen.getByRole('button', { name: 'Cancel Adjudication' }).textContent).toBe('Cancel')
+  })
+
   it('an engine detail is offered through a button the host handles', async () => {
     const ondetails = vi.fn()
     render(StatusBar, { props: { engine, ondetails } })

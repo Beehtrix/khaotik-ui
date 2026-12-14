@@ -167,6 +167,7 @@ declare const Shell: import("svelte").Component<{
         elapsedMs?: number;
         remainingMs?: number;
         cancel?: () => void;
+        cancelLabel?: string;
     }[] | undefined;
     /**
      * The last action's result.
@@ -458,6 +459,7 @@ type Props = {
         elapsedMs?: number;
         remainingMs?: number;
         cancel?: () => void;
+        cancelLabel?: string;
     }[] | undefined;
     /**
      * The last action's result.

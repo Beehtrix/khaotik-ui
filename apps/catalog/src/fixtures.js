@@ -3898,6 +3898,8 @@ export const fixtures = [
       // At phone width the label truncates and the bar narrows; the count and Cancel stay in view.
       { label: 'Long label: fits a phone', props: { jobs: [{ id: 'scenes', label: 'Extracting scenes, 2 of 2 · EXT. PLATFORM - NIGHT AT THE FAR END OF THE LINE', progress: { completed: 2, total: 2 }, elapsedMs: 83_000, remainingMs: 290_000, cancel: () => {} }], ondetails: () => {}, detailsLabel: 'Activity', detailsIcon: 'clock-counter-clockwise' } },
       { label: 'Extraction starting, no count yet', props: { engine: { state: 'ready', label: 'khaosd ready' }, jobs: [{ id: 'extract', label: 'Extracting entities', elapsedMs: 4_000 }] } },
+      // KP10 (#193): a stop that lets the lines in flight finish says so. ILLUSTRATIVE (D62): Alpine Perform's copy, not a capture.
+      { label: 'Stop that is not immediate (illustrative)', props: { engine: { state: 'ready', label: 'khaosd ready' }, jobs: [{ id: 'perform', label: 'Performing lines', progress: { completed: 3, total: 12 }, elapsedMs: 41_000, cancel: () => {}, cancelLabel: 'Stop after these lines' }] } },
       { label: 'Result, no Undo', props: { engine: { state: 'ready', label: 'khaosd ready' }, result: { text: 'Cast DESMOND to Desmond' } } },
       { label: 'Offline', props: { engine: { state: 'offline', label: 'khaosd is not running' } } },
       // #162: the details button as the host's Runs toggle, first in the bar and open.

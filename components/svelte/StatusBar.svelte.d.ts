@@ -42,6 +42,10 @@ declare const StatusBar: import("svelte").Component<{
          * Present only when the host can stop the job; adds a Cancel button.
          */
         cancel?: () => void;
+        /**
+         * The Cancel button's text, in the host's words, when "Cancel" would say more than the engine does: "Stop after these lines" for a job that finishes what is in flight. Unset or empty, it reads "Cancel".
+         */
+        cancelLabel?: string;
     }[];
     /**
      * The last action's result.
@@ -161,6 +165,10 @@ type Props = {
          * Present only when the host can stop the job; adds a Cancel button.
          */
         cancel?: () => void;
+        /**
+         * The Cancel button's text, in the host's words, when "Cancel" would say more than the engine does: "Stop after these lines" for a job that finishes what is in flight. Unset or empty, it reads "Cancel".
+         */
+        cancelLabel?: string;
     }[];
     /**
      * The last action's result.
