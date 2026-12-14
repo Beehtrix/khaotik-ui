@@ -369,9 +369,10 @@ writes anything. Persistence is always the consuming app's job.
   Selection and callbacks use **both kind and id**; the narrator is pinned, not
   inferred from a character id. Counts may be absent. Read failures remain Unknown.
 - `VoiceBrowser` reports candidate selection, explicit open, play and filter
-  requests. It searches supplied text, including dropped columns, and offers
-  multi-check `FacetMenu` filters only for supplied fields with two distinct
-  nonempty values. Selection and listening never cast. Touch casts by button only.
+  requests. It searches supplied text, including dropped columns, but never ids
+  or URLs (`id`, `providerId`, `sampleURL`), and offers multi-check `FacetMenu`
+  filters only for fields with two distinct nonempty values. Selection and
+  listening never cast. Touch casts by button only.
 - `CastBar` renders the confirmed stored voice and candidate, one explicit Cast
   action and optional Remove voice. The host owns candidate reset on role change,
   admission/refusal notes, confirmed writes, retry and Undo. Omit `onuncast` when
@@ -388,6 +389,50 @@ writes anything. Persistence is always the consuming app's job.
   never an independent player. Row glyphs (`inRow`) are outside Tab; their rows own keys.
   Standalone, it takes the host's full `playLabel`/`stopLabel` names; without them it
   keeps "Play {name}'s sample".
+
+### Cast legibility (provisional)
+
+These names are opt-in and provisional until a release has been adopted. Each
+leaves the default path unchanged unless it says otherwise.
+
+- `DataTable` `truncate={false}` never cuts text. Cells, headers and subtitles
+  wrap at spaces and after a hyphen before a letter, never inside a word, and
+  rows grow to fit. A column with `fit: 'content'` or `fit: 'fill'` is measured
+  from its text with a canvas, floored at its widest word over `measureRows`
+  (default: `rows` plus `pinned`). Pass the whole unfiltered set as
+  `measureRows` so filtering never moves a column. `fitInset` adds px for a
+  cell that draws more than its text. Floors re-measure when the columns or the
+  measured rows change, and never on scroll, sort, filter, selection, focus or
+  `current`. The fonts are read once, so a host that loads a web font must load
+  it before mounting the table. Letter-spacing is assumed to be 0.
+- A `Column` with `labelHidden` draws no header text and keeps its `label` as
+  visually hidden text, so a glyph column is still named.
+- `DataTable` `pinnedPlacement="body"` places the pinned rows under the column
+  header, inside the body, where they scroll with the rows. They render in
+  every state (no rows, reading, failed) before the status. They are not
+  virtualized, so pass only a few.
+- `CastTable` always uses `truncate={false}` and `pinnedPlacement="body"`, and
+  no `labelHidden` column: the Narrator is the first row under the header,
+  names wrap, and Scenes then Lines drop when the pane is narrow.
+  `PlayToggle` `wrapLabel` lets a voice name wrap instead of ellipsizing.
+- `VoiceBrowser` `fields` takes the host's trait fields (`VoiceField`
+  accessors, never Engine field names), in order. Each draws a column, a facet
+  and a search term unless `column`, `facet` or `search` is false. A field with
+  a zero or omitted `priority` never drops and is always drawn (Tone); any
+  other draws a column or facet only with two or more distinct values, and
+  drops highest `priority` first, with Used in this story at 1. With `fields`,
+  search covers the name, the description and each searchable field. The facet
+  and `onfilter` keys are field keys (`string`).
+- `FacetMenu` `summary="count"` says "3 chosen" for three or more values while
+  the accessible name keeps them all. `note` shows host copy at the top of the
+  open menu, outside `role="menu"`, as the menu's description.
+- `VoiceProfile` describes one voice in full: a line for every declared trait
+  the voice has, in field order, with `source` as a " · {source}" suffix, then
+  the host's `note`, the description verbatim and the host's `footer`. `label`
+  names the region; the kit has no default copy. It takes a tab stop only while
+  its text overflows `--voice-profile-max`.
+
+The host owns every word: labels, values, sources, notes and footers.
 
 Omit `CharacterSide.casting` to retain the authored prototype workflow; omitting
 both new and old casting inputs still draws no Casting section. `CastableVoice`,
