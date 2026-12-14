@@ -17,6 +17,7 @@
  * @property {(row: T) => string | null | undefined} [subtitle] A second, quieter line under the cell, for the rows that have one. Filtered on, never sorted on.
  * @property {'content' | 'fill'} [fit] Provisional (Cast legibility). Only in a `truncate={false}` table: the track is measured from the column's text. `content` gives `minmax(widest word, widest whole value)`; `fill` gives `minmax(the larger of the widest word and the declared px minimum, 1fr)`. Without it the declared `width` stands.
  * @property {number} [fitInset] Provisional (Cast legibility). Px added to a `fit` column's measured widths, for a cell that draws more than its text, such as a glyph beside a name.
+ * @property {boolean} [labelHidden] Provisional (Cast legibility). The header draws no text but keeps `label` as visually hidden text, so a glyph column (Play, Current voice) is still named; a sortable one names its sort button the same way. The label is never measured.
  */
 
 /**
@@ -222,7 +223,7 @@ export function textTracks(columns, rows, measure) {
       for (const token of textTokens(text)) floor = Math.max(floor, measure.width(token, font))
       content = Math.max(content, measure.width(text, font))
     }
-    take(col.sortable === false ? col.label : `${col.label} ▾`, 'header')
+    if (!col.labelHidden) take(col.sortable === false ? col.label : `${col.label} ▾`, 'header')
     for (const row of rows) {
       take(col.value(row), 'cell')
       if (col.subtitle) take(col.subtitle(row), 'subtitle')

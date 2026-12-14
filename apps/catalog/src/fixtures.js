@@ -3826,6 +3826,9 @@ export const fixtures = [
       { label: 'Empty', props: { rows: [], columns: dialogueColumns, label: 'Objects', empty: 'No objects in this story.', viewportHeight: 120 } },
       // Cast legibility K1 (provisional): captured lines, nothing cut. Character and Scene fit their
       // text (floored at the widest word over every line); Line fills, wrapping at word boundaries.
+      // Cast legibility K2 (provisional), ILLUSTRATIVE (D62/D74): a glyph column over captured lines, its
+      // header text visually hidden but still the column header's accessible name.
+      { label: 'Glyph column with a hidden header label (illustrative)', props: { rows: dialoguesData, columns: [{ key: 'selected', label: 'Selected line', width: '24px', sortable: false, labelHidden: true, value: (d) => (d.element_id === dialoguesData[3]?.element_id ? '●' : '') }, ...dialogueColumns], rowKey: (d) => d.element_id, label: 'Lines with a glyph column', selected: dialoguesData[3]?.element_id ?? '', viewportHeight: 480 } },
       { label: 'No truncation, measured columns (captured)', props: { rows: dialoguesData, columns: [{ ...dialogueColumns[0], fit: 'content' }, { ...dialogueColumns[1], fit: 'fill' }, { ...dialogueColumns[2], fit: 'content', priority: 1 }], rowKey: (d) => d.element_id, label: 'Lines, never truncated', truncate: false, viewportHeight: 480 } },
     ],
   },
