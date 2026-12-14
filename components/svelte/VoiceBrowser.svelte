@@ -6,8 +6,9 @@
   import FilterField from './FilterField.svelte'
   import Icon from './Icon.svelte'
   import PlayToggle from './PlayToggle.svelte'
+  import { DEFAULT_VOICE_FIELDS, fieldText, voiceColumns, voiceFacets } from './lib/voice-fields.js'
   /** @typedef {import('./lib/types.js').Voice} Voice */
-  /** @typedef {'tone'|'gender'|'ageRange'|'accent'|'language'} FacetField */
+  /** @typedef {import('./lib/types.js').VoiceField} VoiceField */
   /**
    * @typedef {Object} Props
    * @property {readonly Voice[]} [voices] Supplied catalog only; never fetched or repaired here.
@@ -20,35 +21,41 @@
    * @property {import('./lib/types.js').PlaybackState | null} [playback] The window owner's shared snapshot.
    * @property {(id: string, options: {alt: boolean}) => void} [onplay] Explicit candidate/current-listen gesture; host chooses the current voice for alt.
    * @property {() => void} [onstop] Explicit shared-owner stop.
-   * @property {string} [query] Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
-   * @property {Partial<Record<FacetField, readonly string[]>>} [facets] Controlled multi-value filters. No demographic values are inferred.
-   * @property {(filter: {query: string, facets: Partial<Record<FacetField, readonly string[]>>}) => void} [onfilter] Requested filter; nothing locally commits.
+   * @property {readonly VoiceField[]} [fields] Provisional (Cast legibility). The host's trait fields, in order: each draws a column, a facet and a search term unless opted out, and the profile's lines. Without them, today's five (Tone, Gender, Age, Accent, Language) apply. A field that never drops (Tone) is always drawn; any other draws a column or facet only with 2 or more distinct values over `voices`. Columns are measured over every voice, so filtering never moves them, and nothing is ever truncated.
+   * @property {string} [query] Controlled search, even over dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`). Without `fields` it covers every other supplied text field; with `fields`, the name, the description and each field whose `search` is not false.
+   * @property {Partial<Record<string, readonly string[]>>} [facets] Controlled multi-value filters, keyed by field key. No demographic values are inferred. A voice with no value for a faceted field shows only while that facet has no selection.
+   * @property {(filter: {query: string, facets: Partial<Record<string, readonly string[]>>}) => void} [onfilter] Requested filter; nothing locally commits.
    * @property {{key: string, dir: 1|-1}} [sort] Sort passed through to DataTable; Name A–Z by default.
    * @property {import('svelte').Snippet} [header] Host-owned Cast bar or other header.
    * @property {string} [uiId] Automation prefix.
    */
   /** @type {Props} */
-  let { voices = [], status = { kind: 'loaded' }, onretry = undefined, selected = '', onselect = undefined, onopen = undefined, marks = {}, playback = null, onplay = undefined, onstop = undefined, query = '', facets = {}, onfilter = undefined, sort = { key: 'name', dir: 1 }, header = undefined, uiId = 'voice-browser' } = $props()
+  let { voices = [], fields = undefined, status = { kind: 'loaded' }, onretry = undefined, selected = '', onselect = undefined, onopen = undefined, marks = {}, playback = null, onplay = undefined, onstop = undefined, query = '', facets = {}, onfilter = undefined, sort = { key: 'name', dir: 1 }, header = undefined, uiId = 'voice-browser' } = $props()
   /** @type {DataTable | undefined} */
   let table = $state()
   const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? new MediaQuery('(pointer: coarse)', false) : { current: false }
-  /** @type {readonly {key: FacetField, label: string, priority: number}[]} */
-  const fields = [
-    { key: 'tone', label: 'Tone', priority: 0 },
-    { key: 'gender', label: 'Gender', priority: 2 },
-    { key: 'ageRange', label: 'Age', priority: 3 },
-    { key: 'accent', label: 'Accent', priority: 4 },
-    { key: 'language', label: 'Language', priority: 5 },
-  ]
-  const options = $derived(fields.map((field) => ({ ...field, values: [...new Set(voices.map((voice) => voice[field.key]).filter((value) => typeof value === 'string' && value.trim() !== ''))].sort((a, b) => a.localeCompare(b)) })))
-  const availableFacets = $derived(options.filter((field) => field.values.length >= 2))
+  const declared = $derived(fields ?? DEFAULT_VOICE_FIELDS)
+  const availableFacets = $derived(voiceFacets(declared, voices))
   /** Identifiers and locations, never what a voice is like (#185). */
   const unsearched = new Set(['id', 'providerId', 'sampleURL'])
+  /** The text a query is matched against. @param {Voice} voice */
+  const searchable = (voice) => fields
+    ? [voice.name, voice.description, ...fields.filter((field) => field.search !== false).map((field) => fieldText(field, voice))]
+    : Object.entries(voice).filter(([key]) => !unsearched.has(key)).flatMap(([, value]) => value)
   const narrowed = $derived(voices.filter((voice) => {
-    const matchesQuery = !query.trim() || Object.entries(voice).filter(([key]) => !unsearched.has(key)).flatMap(([, value]) => value).some((value) => typeof value === 'string' && value.toLowerCase().includes(query.trim().toLowerCase()))
-    return matchesQuery && availableFacets.every((field) => !facets[field.key]?.length || facets[field.key]?.includes(voice[field.key] ?? ''))
+    const matchesQuery = !query.trim() || searchable(voice).some((value) => typeof value === 'string' && value.toLowerCase().includes(query.trim().toLowerCase()))
+    return matchesQuery && availableFacets.every(({ field }) => !facets[field.key]?.length || facets[field.key]?.includes(fieldText(field, voice)))
   }))
-  const filtered = $derived(Boolean(query.trim()) || availableFacets.some((field) => facets[field.key]?.length))
+  const filtered = $derived(Boolean(query.trim()) || availableFacets.some(({ field }) => facets[field.key]?.length))
+  /** The last columns' inputs and result: a prop re-sent unchanged rebuilds nothing, so it never re-measures. */
+  let lastColumns = { declared: /** @type {unknown} */ (null), voices: /** @type {unknown} */ (null), marks: /** @type {unknown} */ (null), out: /** @type {any[]} */ ([]) }
+  const columns = $derived.by(() => {
+    const using = { declared, voices, marks }
+    if (lastColumns.declared === using.declared && lastColumns.voices === using.voices && lastColumns.marks === using.marks) return lastColumns.out
+    const out = voiceColumns(using.declared, using.voices, using.marks).map((col) => (col.key === 'play' ? { ...col, cell: playCell } : col.key === 'current' ? { ...col, cell: currentCell } : col))
+    lastColumns = { ...using, out }
+    return out
+  })
   const noSamples = $derived(status.kind === 'loaded' && voices.length > 0 && voices.every((voice) => !voice.sampleURL?.trim()))
   /** @returns {Promise<boolean>} Actual table focus/reveal with no selection or open request. */
   export async function focus() { return await table?.focus() ?? false }
@@ -72,17 +79,12 @@
   {@render header?.()}
   <div class="voice-browser__filters">
     <FilterField value={query} label="Search voices" placeholder="Search voices" oninput={(value) => onfilter?.({ query: value, facets })} />
-    {#each availableFacets as field (field.key)}<FacetMenu label={field.label} summary="count" options={field.values} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
+    {#each availableFacets as { field, values: options } (field.key)}<FacetMenu label={field.label} summary="count" note={field.note} {options} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
     <span class="voice-browser__count">{narrowed.length} of {voices.length}</span>
   </div>
   {#if noSamples}<p class="voice-browser__note">Engine has no voice samples yet, so voices can't be heard here.</p>{/if}
-  <DataTable bind:this={table} rows={narrowed} rowKey={(voice) => voice.id} label="Voices" {selected} {onselect} {onopen} onspace={(id) => onplay?.(id, { alt: false })} {sort} {status} {onretry} {uiId} loadingLabel="Reading the voices…" empty={filtered ? 'No voices match.' : 'Engine offers no voices to cast.'} columns={[
-    { key: 'play', label: 'Play', width: '32px', sortable: false, value: (voice) => voice.name, cell: playCell },
-    { key: 'current', label: 'Current', width: '24px', sortable: false, value: (voice) => marks.current === voice.id ? 'Current voice' : '', cell: currentCell },
-    { key: 'name', label: 'Name', width: 'minmax(120px, 1fr)', value: (voice) => voice.name },
-    ...options.filter((field) => field.key === 'tone' || field.values.length).map((field) => ({ key: field.key, label: field.label, width: '80px', value: (voice) => voice[field.key], priority: field.priority })),
-    { key: 'used', label: 'Used in this story', width: '120px', priority: 1, value: (voice) => marks.usedBy?.[voice.id]?.join(', ') ?? '' },
-  ]} />
+  <!-- Never truncated: floors are measured over every voice, so a query or a facet never moves a column. -->
+  <DataTable bind:this={table} rows={narrowed} measureRows={voices} truncate={false} rowKey={(voice) => voice.id} label="Voices" {selected} {onselect} {onopen} onspace={(id) => onplay?.(id, { alt: false })} {sort} {status} {onretry} {uiId} loadingLabel="Reading the voices…" empty={filtered ? 'No voices match.' : 'Engine offers no voices to cast.'} {columns} />
   {#if filtered && narrowed.length === 0 && status.kind === 'loaded'}<div class="voice-browser__clear"><Button onclick={() => onfilter?.({ query: '', facets: {} })}>Clear filters</Button></div>{/if}
 </div>
 

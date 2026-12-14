@@ -8,10 +8,13 @@
    * @property {readonly string[]} [options] Distinct nonempty supplied values; the host decides whether to offer the facet.
    * @property {readonly string[]} [values] Controlled checked values. Selection never locally commits.
    * @property {(values: string[]) => void} [onselect] Reports a check, Any or Clear.
+   * @property {string} [note] Provisional (Cast legibility). Host copy shown at the top of the open menu, as plain text outside `role="menu"`, and named as the menu's description (`aria-describedby`). The kit never infers it.
    * @property {'list' | 'count'} [summary] Provisional (Cast legibility). How the trigger names the chosen values: `list` (default) joins them all; `count` lists up to two and then says "3 chosen", keeping every value in the accessible name ("Tone: 3 chosen: Bright, Firm, Warm").
    */
   /** @type {Props} */
-  let { label = '', options = [], values = [], onselect = undefined, summary = 'list' } = $props()
+  let { label = '', options = [], values = [], onselect = undefined, summary = 'list', note = '' } = $props()
+  const uid = $props.id()
+  const noteId = `${uid}-note`
   const listed = $derived(values.length ? values.join(', ') : 'Any')
   const counted = $derived(summary === 'count' && values.length > 2)
   const shown = $derived(counted ? `${values.length} chosen` : listed)
@@ -38,7 +41,9 @@
   <MenuTrigger bind:ref={trigger} class="facet-menu__trigger" aria-label="{label}: {named}"><span>{label}: {shown}</span><Icon name="caret-down" /></MenuTrigger>
   <BodyPortal>
     <MenuPositioner>
-      <MenuContent class="facet-menu__content" aria-label={label}>
+      <!-- Outside role="menu", where assistive technology can reach it as the menu's description. -->
+      {#if note && open}<p class="facet-menu__note" id={noteId}>{note}</p>{/if}
+      <MenuContent class="facet-menu__content" aria-label={label} aria-describedby={note ? noteId : undefined}>
         <MenuItem value="any" onclick={() => onselect?.([])} class="facet-menu__item">Any</MenuItem>
         {#each options as value (value)}
           <MenuCheckboxItem value="v_{encodeURIComponent(value)}" valueText={value} bind:checked={() => values.includes(value), (checked) => choose(value, checked)} closeOnSelect={false} class="facet-menu__item">
@@ -59,6 +64,7 @@
   :global(.facet-menu__content) { max-height: var(--available-height, 50vh); max-width: var(--available-width, 90vw); min-width: 160px; overflow-y: auto; box-sizing: border-box; padding: var(--spacing-2xs); background: var(--surface-raised); color: var(--text-primary); border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); z-index: 40; }
   :global(.facet-menu__item) { display: flex; gap: var(--spacing-xs); align-items: center; padding: var(--spacing-2xs) var(--spacing-xs); min-height: 24px; font-size: var(--caption-size); box-sizing: border-box; overflow-wrap: anywhere; }
   :global(.facet-menu__item[data-highlighted]) { background: var(--surface-base); }
+  .facet-menu__note { margin: 0 0 var(--spacing-2xs); padding: var(--spacing-2xs) var(--spacing-xs); max-width: var(--available-width, 90vw); box-sizing: border-box; font-size: var(--caption-size); color: var(--text-secondary); background: var(--surface-raised); border: var(--size-stroke-hairline) solid var(--border-default); border-radius: var(--radius-sm); }
   .facet-menu__check { display: inline-flex; width: 16px; flex: none; }
   @media (pointer: coarse) { :global(.facet-menu__item) { min-height: 32px; } }
 </style>

@@ -218,6 +218,49 @@ export type Voice = {
     sampleURL?: string;
 };
 /**
+ * A voice trait the host declares (provisional, Cast legibility): an accessor, never an
+ * Engine field name. The host owns every word: the label, the formatted value, the source
+ * suffix and the facet note. The kit never infers a value or its provenance.
+ */
+export type VoiceField = {
+    /**
+     * Stable identity: the column key, and the key in `facets` and `onfilter`. Not `play`, `current`, `name` or `used`, which VoiceBrowser's own columns take.
+     */
+    key: string;
+    /**
+     * The column header, the facet's name and the profile's line label.
+     */
+    label: string;
+    /**
+     * The host-formatted value. Blank, null or absent means the voice has none: a blank cell, no facet value and no profile line.
+     */
+    value: (voice: Voice & Record<string, any>) => string | null | undefined;
+    /**
+     * A source suffix for the profile line ("from Google's description"). Never shown in the table.
+     */
+    source?: (voice: Voice & Record<string, any>) => string | null | undefined;
+    /**
+     * Drop order: the highest drops first. 0 or omitted never drops and is always drawn, even with one distinct value (Tone, K: "always stay"); a positive one is drawn only when the catalog holds 2 or more distinct values. Used in this story is 1.
+     */
+    priority?: number;
+    /**
+     * False draws no table column. Default true.
+     */
+    column?: boolean;
+    /**
+     * False offers no facet. Default true; a facet needs 2 or more distinct values.
+     */
+    facet?: boolean;
+    /**
+     * False keeps the field out of search. Default true.
+     */
+    search?: boolean;
+    /**
+     * Host copy shown at the top of this field's facet menu, outside the menu itself, as its description.
+     */
+    note?: string;
+};
+/**
  * A character, as the lists render them. The counts are the real pipeline
  * figures — without them a character view has no Lines/Words/Scenes counts
  * to show.

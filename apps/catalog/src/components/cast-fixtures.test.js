@@ -25,6 +25,16 @@ describe('Cast catalog registration (#175)', () => {
     expect('voices' in props && props.voices).toBe(voices)
     expect(browser.examples[0].label).toMatch(/khaosd/)
   })
+  // Cast legibility K6: labelled, unlabelled and designed voices, each saying its source.
+  it('shows labelled, unlabelled and designed voices in the host trait fields example', () => {
+    const browser = fixtures.find((item) => item.name === 'VoiceBrowser')
+    const { voices: traits } = browser.examples.find((example) => example.props.fields).props
+    const designed = traits.filter((v) => v.ethnicitySource === 'designed by Khaos')
+    expect(designed.length).toBeGreaterThan(0)
+    expect(traits.some((v) => !v.ethnicity && !v.ethnicitySource)).toBe(true)
+    expect(new Set(traits.filter((v) => v.ethnicity && !designed.includes(v)).map((v) => v.ethnicitySource)).size).toBe(2)
+    expect(traits.filter((v) => v.ethnicity && !v.ethnicitySource)).toEqual([])
+  })
 })
 
 describe('CharacterSide catalog composition (#176)', () => {

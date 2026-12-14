@@ -21,6 +21,10 @@ declare const FacetMenu: import("svelte").Component<{
      */
     onselect?: (values: string[]) => void;
     /**
+     * Provisional (Cast legibility). Host copy shown at the top of the open menu, as plain text outside `role="menu"`, and named as the menu's description (`aria-describedby`). The kit never infers it.
+     */
+    note?: string;
+    /**
      * Provisional (Cast legibility). How the trigger names the chosen values: `list` (default) joins them all; `count` lists up to two and then says "3 chosen", keeping every value in the accessible name ("Tone: 3 chosen: Bright, Firm, Warm").
      */
     summary?: "list" | "count";
@@ -42,6 +46,10 @@ type Props = {
      * Reports a check, Any or Clear.
      */
     onselect?: (values: string[]) => void;
+    /**
+     * Provisional (Cast legibility). Host copy shown at the top of the open menu, as plain text outside `role="menu"`, and named as the menu's description (`aria-describedby`). The kit never infers it.
+     */
+    note?: string;
     /**
      * Provisional (Cast legibility). How the trigger names the chosen values: `list` (default) joins them all; `count` lists up to two and then says "3 chosen", keeping every value in the accessible name ("Tone: 3 chosen: Bright, Firm, Warm").
      */
