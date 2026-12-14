@@ -11,7 +11,7 @@ import tableSource from '@khaos-machine/khaotik-ui/components/svelte/DataTable.s
 // recompute shows up as a call whatever the cache holds. The wrapper passes through.
 vi.mock('@khaos-machine/khaotik-ui/components/svelte/lib/table.js', async (importOriginal) => {
   const mod = await importOriginal()
-  return { ...mod, textTracks: vi.fn(mod.textTracks) }
+  return { ...mod, textTracks: vi.fn(mod.textTracks), fitColumns: vi.fn(mod.fitColumns) }
 })
 
 // DataTable (data-layer plan K5, its named failing check; audit §2 item 2, §3.1
@@ -754,6 +754,27 @@ describe('no-truncation mode (Cast legibility K1)', () => {
   it('fits columns over the scroller width, not the grid width', () => {
     expect(tableSource).toMatch(/bind:clientWidth=\{bodyWidth\}/)
   })
+
+  // KP1 (#192) on a coarse pointer leads every row with a checkbox track one row high, so the
+  // columns fit in what is left of the width.
+  it('fits the columns beside a coarse multi-select checkbox column, reserving its row-high track', () => {
+    const media = Object.assign(new EventTarget(), { matches: true, media: '(pointer: coarse)' })
+    vi.stubGlobal('matchMedia', () => media)
+    try {
+      for (const truncate of [false, true]) {
+        vi.mocked(table.fitColumns).mockClear()
+        const { unmount } = render(DataTable, { props: { ...base, rowHeight: 24, multiselect: true, selection: new Set(), truncate } })
+        expect(vi.mocked(table.fitColumns).mock.lastCall?.[2], `truncate ${truncate}`).toBe(32)
+        unmount()
+      }
+      vi.mocked(table.fitColumns).mockClear()
+      const { unmount } = render(DataTable, { props: { ...base, rowHeight: 24, truncate: false } })
+      expect(vi.mocked(table.fitColumns).mock.lastCall?.[2] ?? 0).toBe(0)
+      unmount()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('textTracks and textTokens (Cast legibility K1, §3.1)', () => {
@@ -822,6 +843,13 @@ describe('textTracks and textTokens (Cast legibility K1, §3.1)', () => {
     expect(table.fitColumns(measured, 242).map((c) => c.key)).toEqual(['name', 'lines', 'scenes'])
     expect(table.fitColumns(measured, 241).map((c) => c.key)).toEqual(['name', 'lines'])
     expect(table.fitColumns(measured, 170).map((c) => c.key)).toEqual(['name'])
+  })
+
+  it('fitColumns reserves px outside the columns, and still renders every column before measurement', () => {
+    const cols = [col({ key: 'name', width: '100px' }), col({ key: 'lines', width: '71px', priority: 1 })]
+    expect(table.fitColumns(cols, 203, 32).map((c) => c.key)).toEqual(['name', 'lines'])
+    expect(table.fitColumns(cols, 202, 32).map((c) => c.key)).toEqual(['name'])
+    expect(table.fitColumns(cols, 0, 32).map((c) => c.key)).toEqual(['name', 'lines'])
   })
 })
 

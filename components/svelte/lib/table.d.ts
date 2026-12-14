@@ -97,9 +97,10 @@ export function trackFloor(widths: readonly string[]): number;
  * @template {Column<any>} T
  * @param {readonly T[]} columns
  * @param {number} width
+ * @param {number} [reserved] Px of the width taken by tracks that are not columns (DataTable's coarse checkbox).
  * @returns {T[]}
  */
-export function fitColumns<T extends Column<any>>(columns: readonly T[], width: number): T[];
+export function fitColumns<T extends Column<any>>(columns: readonly T[], width: number, reserved?: number): T[];
 /**
  * The pieces a line of text may break into, a subset of the browser's break opportunities, so
  * the widest piece is never narrower than the browser needs.
@@ -133,6 +134,50 @@ export function leadWindow(scrollTop: number, viewportHeight: number, lead: numb
     scrollTop: number;
     viewportHeight: number;
 };
+/**
+ * The ids from `from` to `to` inclusive, in `order` (the displayed order), whichever comes
+ * first. Empty when either end is not in `order`: a range covers only what is shown.
+ * @param {readonly string[]} order
+ * @param {string} from
+ * @param {string} to
+ * @returns {string[]}
+ */
+export function rangeIds(order: readonly string[], from: string, to: string): string[];
+/**
+ * A Shift gesture's selection: `base` (the selection when the anchor was set), the shown `range`
+ * from the anchor to the target, and every selected id in `hidden` (the rows the filters hide).
+ * The range decides only the shown rows between its ends, so it never removes a hidden row.
+ * @param {ReadonlySet<string>} base
+ * @param {readonly string[]} range
+ * @param {ReadonlySet<string>} selection
+ * @param {ReadonlySet<string>} hidden
+ * @returns {Set<string>}
+ */
+export function shiftSelection(base: ReadonlySet<string>, range: readonly string[], selection: ReadonlySet<string>, hidden: ReadonlySet<string>): Set<string>;
+/**
+ * Removes `ids` when every one is selected, otherwise adds them all: a ⌘-click on a row or a
+ * scene header.
+ * @param {ReadonlySet<string>} selection
+ * @param {readonly string[]} ids
+ * @returns {Set<string>}
+ */
+export function toggleIds(selection: ReadonlySet<string>, ids: readonly string[]): Set<string>;
+/**
+ * The selection without the ids no longer `present`, or null when nothing left.
+ * @param {ReadonlySet<string>} selection
+ * @param {ReadonlySet<string>} present
+ * @returns {Set<string> | null}
+ */
+export function pruneSelection(selection: ReadonlySet<string>, present: ReadonlySet<string>): Set<string> | null;
+/**
+ * The first id after `id` in `story` that is `shown`, else the nearest shown one before it,
+ * else ''.
+ * @param {readonly string[]} story
+ * @param {ReadonlySet<string>} shown
+ * @param {string} id
+ * @returns {string}
+ */
+export function nextShown(story: readonly string[], shown: ReadonlySet<string>, id: string): string;
 /**
  * One column. `value` drives filtering, sorting and the default cell.
  */

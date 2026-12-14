@@ -121,6 +121,8 @@ describe('the props schema, read out of the components', () => {
       // The Composer's children's props, passed whole by the host from its composer model; each
       // child's own fixture shows its controls.
       'Composer.inspector', 'Composer.planner', 'Composer.timing',
+      // A multi-selection is a Set of row ids the host holds (#192); no literal control edits a Set.
+      'DataTable.selection',
       // The panels map is the host's own panel set, keyed by the ids its layout names,
       // opaque for the same reason as `Composed`'s maps.
       // A refusal and its fixes, built by the host from the engine's outcome: no literal control.

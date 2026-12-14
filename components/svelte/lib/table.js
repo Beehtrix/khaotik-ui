@@ -161,13 +161,14 @@ export function trackFloor(widths) {
  * @template {Column<any>} T
  * @param {readonly T[]} columns
  * @param {number} width
+ * @param {number} [reserved] Px of the width taken by tracks that are not columns (DataTable's coarse checkbox).
  * @returns {T[]}
  */
-export function fitColumns(columns, width) {
+export function fitColumns(columns, width, reserved = 0) {
   const shown = new Set(columns)
   const optional = columns.filter((col) => (col.priority ?? 0) > 0).sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
   for (const col of optional) {
-    if (width <= 0 || trackFloor([...shown].map((c) => c.width)) <= width) break
+    if (width <= 0 || trackFloor([...shown].map((c) => c.width)) + reserved <= width) break
     shown.delete(col)
   }
   return columns.filter((col) => shown.has(col))
@@ -246,4 +247,76 @@ export function textTracks(columns, rows, measure) {
 export function leadWindow(scrollTop, viewportHeight, lead) {
   const shown = Math.max(0, lead - Math.max(0, scrollTop))
   return { scrollTop: Math.max(0, scrollTop - lead), viewportHeight: Math.max(0, viewportHeight - shown) }
+}
+
+// Multi-selection arithmetic (khaotik-ui#192). Pure, over ids, so a range or a select-all is
+// computed over the row model and never over the rendered window.
+
+/**
+ * The ids from `from` to `to` inclusive, in `order` (the displayed order), whichever comes
+ * first. Empty when either end is not in `order`: a range covers only what is shown.
+ * @param {readonly string[]} order
+ * @param {string} from
+ * @param {string} to
+ * @returns {string[]}
+ */
+export function rangeIds(order, from, to) {
+  const a = order.indexOf(from)
+  const b = order.indexOf(to)
+  if (a < 0 || b < 0) return []
+  return order.slice(Math.min(a, b), Math.max(a, b) + 1)
+}
+
+/**
+ * A Shift gesture's selection: `base` (the selection when the anchor was set), the shown `range`
+ * from the anchor to the target, and every selected id in `hidden` (the rows the filters hide).
+ * The range decides only the shown rows between its ends, so it never removes a hidden row.
+ * @param {ReadonlySet<string>} base
+ * @param {readonly string[]} range
+ * @param {ReadonlySet<string>} selection
+ * @param {ReadonlySet<string>} hidden
+ * @returns {Set<string>}
+ */
+export function shiftSelection(base, range, selection, hidden) {
+  return new Set([...base, ...range, ...[...selection].filter((id) => hidden.has(id))])
+}
+
+/**
+ * Removes `ids` when every one is selected, otherwise adds them all: a ⌘-click on a row or a
+ * scene header.
+ * @param {ReadonlySet<string>} selection
+ * @param {readonly string[]} ids
+ * @returns {Set<string>}
+ */
+export function toggleIds(selection, ids) {
+  const all = ids.length > 0 && ids.every((id) => selection.has(id))
+  const next = new Set(selection)
+  for (const id of ids) all ? next.delete(id) : next.add(id)
+  return next
+}
+
+/**
+ * The selection without the ids no longer `present`, or null when nothing left.
+ * @param {ReadonlySet<string>} selection
+ * @param {ReadonlySet<string>} present
+ * @returns {Set<string> | null}
+ */
+export function pruneSelection(selection, present) {
+  const next = new Set([...selection].filter((id) => present.has(id)))
+  return next.size === selection.size ? null : next
+}
+
+/**
+ * The first id after `id` in `story` that is `shown`, else the nearest shown one before it,
+ * else ''.
+ * @param {readonly string[]} story
+ * @param {ReadonlySet<string>} shown
+ * @param {string} id
+ * @returns {string}
+ */
+export function nextShown(story, shown, id) {
+  const at = story.indexOf(id)
+  for (let i = at + 1; i < story.length; i += 1) if (shown.has(story[i])) return story[i]
+  for (let i = at - 1; i >= 0; i -= 1) if (shown.has(story[i])) return story[i]
+  return ''
 }

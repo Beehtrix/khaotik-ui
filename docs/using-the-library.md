@@ -513,6 +513,60 @@ CharacterTable characters={}  selected={}  onselect(id)   // matched: selected =
 Both pass the row's id, never the row: the host looks the record up. An empty
 `selected` selects nothing, even where a row's id is empty.
 
+### DataTable multi-selection holds a set and a focus, separately
+
+```
+DataTable multiselect  selection={Set}  onselection(set)  focused={id}  onfocuschange(id)  rowFilter={(row) => boolean}
+```
+
+With `multiselect`, `selected` is ignored. Both `selection` and `focused` are the
+host's, and the table asks for each separately. Echo both back, or nothing
+moves. Space, Return and `onopen` act on the focused row. The kit holds the
+Shift anchor itself.
+
+The gestures follow the macOS list convention:
+
+- A click selects a row alone. Shift-click extends from the anchor and replaces
+  the previous Shift range. ⌘-click toggles a row (Ctrl-click off a Mac).
+- A `groupBy` header selects its scene. Shift extends to the scene's far edge.
+  ⌘ adds the scene, or removes it when every shown row is selected.
+- The move keys select the destination alone, and Shift extends. ⌘A selects
+  every row that passes the filters, off-screen rows included. There is
+  deliberately no keyboard toggle for a single row.
+- On a coarse pointer, a checkbox column leads the rows, and each scene header
+  has a tri-state checkbox. Tapping a row's text moves focus only.
+
+Ranges and ⌘A run over the body rows only and never include `pinned` rows. A
+pinned row joins the selection by a click, a ⌘-click or a plain move, and a
+Shift move never enters the pinned rows.
+
+A Shift range is the selection as it stood when the anchor was set, plus the
+shown rows from the anchor to the target. It decides only those shown rows, so
+a range never removes a row hidden by the filters. After ⌘A, or once you
+replace `selection` yourself, that selection is the one the next range adds to.
+A Select all of your own that equals the current selection does not reset the
+range base the way ⌘A does.
+
+You may echo `selection` back late, after the user's next gestures, as long as
+the echoes keep the order of the reports. Each gesture builds on the table's
+own latest report, not on a `selection` you have not echoed yet. A `selection`
+that matches no unechoed report is your own replacement, and that includes an
+earlier report echoed after a later one. If you delete rows, you may drop their
+ids from `selection` in the same update; the table treats that as a prune, not
+a replacement.
+
+`focused` may be echoed late on the same terms. The move keys, type-ahead,
+Space, Return and the anchor's fallback start from the table's own latest focus
+report, and a filter hiding that row hands focus on from it. A `focused` that
+matches no unechoed report is your own move, and the table adopts it. The focus
+ring and the Tab stop stay where your `focused` puts them, as the selection fill
+follows your `selection`.
+
+Filter with `filter` or `rowFilter`, not by passing fewer `rows`. A row a filter
+hides keeps its selection. An id that leaves `rows` is pruned through
+`onselection` once `status` is loaded. The table shows no count and announces
+none: say "{n} selected" in your own polite live region.
+
 ### Callbacks are optional, and calling them is optional-chained
 
 Every handler is invoked as `onSelect?.(…)`, `onEditField?.(…)`,
