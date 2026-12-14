@@ -185,3 +185,5 @@ export { default as LauncherWindow } from "./LauncherWindow.svelte";
 export { default as StaleSheet } from "./StaleSheet.svelte";
 export { default as ProjectStatusHUD } from "./ProjectStatusHUD.svelte";
 export { default as Shell } from "./Shell.svelte";
+export type Voice = import("./lib/types.js").Voice;
+export type VoiceField = import("./lib/types.js").VoiceField;

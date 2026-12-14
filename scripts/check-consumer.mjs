@@ -185,6 +185,11 @@ const probe = [
   'export const _castBar: ComponentProps<typeof kit.CastBar> = { role: "Role", current: { voiceId: "voice", name: "Stored", playable: false }, onplay: which => { void which }, oncast: () => {} }',
   'export const _castTable: ComponentProps<typeof kit.CastTable> = { roles: [{ kind: "narrator", id: "narrator", name: "Narrator", state: "unknown" }], selected: { kind: "character", id: "narrator" }, onselect: target => { void target.kind } }',
   'export const _profile: ComponentProps<typeof kit.VoiceProfile> = { voice: { id: "voice", name: "Voice", tone: "Firm" }, fields: [{ key: "tone", label: "Tone", value: voice => voice.tone, source: () => "published" }], label: "Voice details", note: "Engine describes this voice by its tone only.", footer: "Other details from the voice list." }',
+  // #227: a host names the types of the `fields` it builds from the barrel, not a deep import.
+  `import type { Voice, VoiceField } from '${PKG}/components/svelte'`,
+  'export const _hostVoice: Voice = { id: "voice", name: "Voice", tone: "Firm" }',
+  'export const _hostFields: readonly VoiceField[] = [{ key: "tone", label: "Tone", value: (voice: Voice) => voice.tone }]',
+  'export const _hostProfile: ComponentProps<typeof kit.VoiceProfile> = { voice: _hostVoice, fields: _hostFields }',
   'export const _browser: ComponentProps<typeof kit.VoiceBrowser> = { query: "", facets: { tone: ["Firm"] }, marks: { current: "voice", usedBy: { voice: ["Role"] } }, onfilter: filter => { void filter.query }, onplay: (id, options) => { void id; void options.alt } }',
   'export const _summary: ComponentProps<typeof kit.CastingSummary> = { state: "unknown", onretry: () => {}, castHref: "#host-owned" }',
   'export const _inspector: ComponentProps<typeof kit.CharacterSide> = { casting: _summary, onCast: id => { void id }, narrator: true }',

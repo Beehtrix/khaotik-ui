@@ -119,6 +119,10 @@ export { default as CastTable } from './CastTable.svelte'
 export { default as CastBar } from './CastBar.svelte'
 export { default as CastingSummary } from './CastingSummary.svelte'
 export { default as VoiceProfile } from './VoiceProfile.svelte'
+// The types a host names to build VoiceBrowser `fields` and VoiceProfile's props (#227).
+// Type-only, so they reach `index.d.ts` and are not counted as exports.
+/** @typedef {import('./lib/types.js').Voice} Voice */
+/** @typedef {import('./lib/types.js').VoiceField} VoiceField */
 export { default as PropertyRow } from './PropertyRow.svelte'
 export { default as InspectorSection } from './InspectorSection.svelte'
 export { default as RenderMark } from './RenderMark.svelte'
