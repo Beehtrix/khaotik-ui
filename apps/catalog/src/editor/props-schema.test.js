@@ -206,6 +206,8 @@ describe('the props schema, read out of the components', () => {
       // TakeStack's shared playback snapshot: the window owner's, never typed in.
       'TakeStack.playback',
       'VoiceBrowser.facets', 'VoiceBrowser.playback', 'VoiceBrowser.status',
+      // VoiceProfile's voice is the host's record, read through its declared fields (Cast legibility K7).
+      'VoiceProfile.voice',
     ])
   })
 

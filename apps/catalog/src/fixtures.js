@@ -19,6 +19,7 @@ import { version as libraryVersion } from '../../../package.json'
 import VoiceBrowser from '@khaos-machine/khaotik-ui/components/svelte/VoiceBrowser.svelte'
 import CastBar from '@khaos-machine/khaotik-ui/components/svelte/CastBar.svelte'
 import CastTable from '@khaos-machine/khaotik-ui/components/svelte/CastTable.svelte'
+import VoiceProfile from '@khaos-machine/khaotik-ui/components/svelte/VoiceProfile.svelte'
 import CastingSummary from '@khaos-machine/khaotik-ui/components/svelte/CastingSummary.svelte'
 import PlayToggle from '@khaos-machine/khaotik-ui/components/svelte/PlayToggle.svelte'
 import TransportStrip from '@khaos-machine/khaotik-ui/components/svelte/TransportStrip.svelte'
@@ -2595,6 +2596,16 @@ export const fixtures = [
       {label:'Planning',props:{beatCount:6,busy:true}},
       {label:'Proposed plan to review',props:{beatCount:6,plan:evictionPlan,sceneLabel:evictionTitle}},
       {label:'Planning unavailable',props:{disabled:true}},
+    ],
+  },
+  {
+    // VoiceProfile (Cast legibility K7, provisional): a captured Gemini voice described in full, its
+    // traits DIAGNOSTIC (D62/D74, traitVoices above); the label, note and footer are product's copy.
+    id: 'voice-profile', name: 'VoiceProfile', kind: 'component', section: 'screens', group: 'storyCast', component: VoiceProfile,
+    emptyNotApplicable: 'With no candidate the profile is not drawn; the cast bar says so.',
+    examples: [
+      { label: 'Every trait with its source (diagnostic traits)', props: { voice: traitVoices[0], fields: traitFields, label: `${traitVoices[0]?.name ?? ''} details`, footer: "Other details from Google's voice list, Dec 2026." } },
+      { label: 'Tone only (illustrative state)', props: { voice: { id: traitVoices[1]?.id ?? 'voice', name: traitVoices[1]?.name ?? '', tone: traitVoices[1]?.tone }, fields: traitFields, label: `${traitVoices[1]?.name ?? ''} details`, note: 'Engine describes this voice by its tone only.' } },
     ],
   },
   {
