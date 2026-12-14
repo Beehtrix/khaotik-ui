@@ -100,20 +100,26 @@ export function voiceFacets(fields, voices) {
  * Name, each trait column, then Used in this story. A trait column is drawn unless opted out,
  * and only with 2 or more distinct values unless it never drops. Traits fit their content;
  * Name and Used fill, floored at 120px; drops follow each field's priority, Used at 1.
- * Cells are the host component's to add.
+ * With `castColumns: false` (#250), Current voice and Used in this story are left out and
+ * `marks` draws nothing; their keys stay reserved. Cells are the host component's to add.
  * @param {readonly VoiceField[]} fields
  * @param {readonly Voice[]} voices
  * @param {{ current?: string, usedBy?: Record<string, readonly string[]> }} marks
+ * @param {{ castColumns?: boolean }} [options] `castColumns` defaults to true: Cast's columns.
  * @returns {import('./table.js').Column<Voice>[]}
  */
-export function voiceColumns(fields, voices, marks) {
+export function voiceColumns(fields, voices, marks, { castColumns = true } = {}) {
+  /** @type {import('./table.js').Column<Voice>} */
+  const current = { key: 'current', label: 'Current voice', width: '24px', sortable: false, labelHidden: true, value: (voice) => (marks.current === voice.id ? 'Current voice' : '') }
+  /** @type {import('./table.js').Column<Voice>} */
+  const used = { key: 'used', label: 'Used in this story', width: 'minmax(120px, 1fr)', fit: 'fill', priority: 1, value: (voice) => marks.usedBy?.[voice.id]?.join(', ') ?? '' }
   return [
     { key: 'play', label: 'Play', width: '32px', sortable: false, labelHidden: true, value: (voice) => voice.name },
-    { key: 'current', label: 'Current voice', width: '24px', sortable: false, labelHidden: true, value: (voice) => (marks.current === voice.id ? 'Current voice' : '') },
+    ...(castColumns ? [current] : []),
     { key: 'name', label: 'Name', width: 'minmax(120px, 1fr)', fit: 'fill', value: (voice) => voice.name },
     ...fields
       .filter((field) => field.column !== false && (alwaysDrawn(field) || fieldValues(field, voices).length >= 2))
       .map((field) => ({ key: field.key, label: field.label, width: '80px', fit: /** @type {const} */ ('content'), priority: Math.max(0, field.priority ?? 0), value: (/** @type {Voice} */ voice) => fieldText(field, voice) })),
-    { key: 'used', label: 'Used in this story', width: 'minmax(120px, 1fr)', fit: 'fill', priority: 1, value: (voice) => marks.usedBy?.[voice.id]?.join(', ') ?? '' },
+    ...(castColumns ? [used] : []),
   ]
 }

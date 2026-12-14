@@ -85,6 +85,18 @@ declare const VoiceBrowser: import("svelte").Component<{
      * Automation prefix.
      */
     uiId?: string;
+    /**
+     * Draws Cast's two columns, Current voice and Used in this story (#250). When false, neither is drawn and `marks` draws nothing; their keys stay reserved. Defaults to true.
+     */
+    castColumns?: boolean;
+    /**
+     * What the table says while the voices are read. Defaults to Cast's 'Reading the voices…'.
+     */
+    loadingLabel?: string;
+    /**
+     * What a loaded, unfiltered, empty catalog says. Defaults to Cast's 'Engine offers no voices to cast.'. A filtered empty table always says 'No voices match.'.
+     */
+    empty?: string;
 }, {
     focus: () => Promise<boolean>;
 }, "">;
@@ -168,4 +180,16 @@ type Props = {
      * Automation prefix.
      */
     uiId?: string;
+    /**
+     * Draws Cast's two columns, Current voice and Used in this story (#250). When false, neither is drawn and `marks` draws nothing; their keys stay reserved. Defaults to true.
+     */
+    castColumns?: boolean;
+    /**
+     * What the table says while the voices are read. Defaults to Cast's 'Reading the voices…'.
+     */
+    loadingLabel?: string;
+    /**
+     * What a loaded, unfiltered, empty catalog says. Defaults to Cast's 'Engine offers no voices to cast.'. A filtered empty table always says 'No voices match.'.
+     */
+    empty?: string;
 };

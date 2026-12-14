@@ -25,6 +25,13 @@ describe('Cast catalog registration (#175)', () => {
     expect('voices' in props && props.voices).toBe(voices)
     expect(browser.examples[0].label).toMatch(/khaosd/)
   })
+  // #250: VoiceBrowser hosted as a library, without Cast's columns and with its own copy.
+  it('shows VoiceBrowser as a library with castColumns false and host copy', () => {
+    const browser = fixtures.find((item) => item.name === 'VoiceBrowser')
+    const library = browser.examples.filter((example) => example.props.castColumns === false)
+    expect(library.length).toBeGreaterThan(0)
+    for (const example of library) expect(example.props).toMatchObject({ loadingLabel: 'Reading your voices…', empty: 'Engine offers no voices.' })
+  })
   // Cast legibility K6: labelled, unlabelled and designed voices, each saying its source.
   it('shows labelled, unlabelled and designed voices in the host trait fields example', () => {
     const browser = fixtures.find((item) => item.name === 'VoiceBrowser')

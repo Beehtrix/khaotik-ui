@@ -3873,6 +3873,10 @@ export const fixtures = [
       { label: 'Long accents, grouped (diagnostic traits)', props: { voices: accentVoices, fields: accentFields } },
       { label: 'Empty', props: { voices: [] } },
       { label: 'Reading', props: { status: { kind: 'loading' } } },
+      // #250: hosted as a library (the Alpine Library): no Cast columns, so the marks passed here draw
+      // nothing, and the host's own loading and empty copy (decision 2026-12-14, §2).
+      { label: 'As a library, no Cast columns (diagnostic traits)', props: { voices: traitVoices, fields: traitFields, castColumns: false, marks: { current: traitVoices[2]?.id, usedBy: { [traitVoices[0]?.id ?? '']: ['VINCENT'] } }, loadingLabel: 'Reading your voices…', empty: 'Engine offers no voices.' } },
+      { label: 'As a library, empty', props: { voices: [], castColumns: false, loadingLabel: 'Reading your voices…', empty: 'Engine offers no voices.' } },
     ],
   },
   {

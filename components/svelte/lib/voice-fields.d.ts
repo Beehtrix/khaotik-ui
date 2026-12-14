@@ -31,15 +31,19 @@ export function voiceFacets(fields: readonly VoiceField[], voices: readonly Voic
  * Name, each trait column, then Used in this story. A trait column is drawn unless opted out,
  * and only with 2 or more distinct values unless it never drops. Traits fit their content;
  * Name and Used fill, floored at 120px; drops follow each field's priority, Used at 1.
- * Cells are the host component's to add.
+ * With `castColumns: false` (#250), Current voice and Used in this story are left out and
+ * `marks` draws nothing; their keys stay reserved. Cells are the host component's to add.
  * @param {readonly VoiceField[]} fields
  * @param {readonly Voice[]} voices
  * @param {{ current?: string, usedBy?: Record<string, readonly string[]> }} marks
+ * @param {{ castColumns?: boolean }} [options] `castColumns` defaults to true: Cast's columns.
  * @returns {import('./table.js').Column<Voice>[]}
  */
 export function voiceColumns(fields: readonly VoiceField[], voices: readonly Voice[], marks: {
     current?: string;
     usedBy?: Record<string, readonly string[]>;
+}, { castColumns }?: {
+    castColumns?: boolean;
 }): import("./table.js").Column<Voice>[];
 /** @typedef {import('./types.js').Voice} Voice */
 /** @typedef {import('./types.js').VoiceField} VoiceField */

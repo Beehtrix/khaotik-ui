@@ -82,6 +82,70 @@ describe('VoiceBrowser (#175)', () => {
   })
 })
 
+// #250: a host other than Cast (the Alpine Library) drops Cast's two columns and sets its own copy.
+// Every default is Cast's, so Cast passes none of these props and draws what it drew before.
+describe('VoiceBrowser host props (#250)', () => {
+  beforeEach(() => { vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400) })
+  afterEach(() => { vi.restoreAllMocks() })
+  const headers = () => screen.getAllByRole('columnheader').map((h) => h.textContent?.trim().replace(/\s*[▴▾]$/, ''))
+  const marks = { current: 'a', usedBy: { a: ['Role'] } }
+
+  it('castColumns defaults to true: Current voice and Used in this story are drawn, and marks draw', () => {
+    render(VoiceBrowser, { props: { voices, marks } })
+    expect(headers()).toEqual(['Play', 'Current voice', 'Name', 'Tone', 'Used in this story'])
+    expect(screen.getByRole('img', { name: 'Current voice' })).toBeInTheDocument()
+    expect(screen.getByText('Role')).toBeInTheDocument()
+  })
+
+  it('castColumns false draws neither Cast column, and marks draw nothing', () => {
+    render(VoiceBrowser, { props: { voices, marks, castColumns: false } })
+    expect(headers()).toEqual(['Play', 'Name', 'Tone'])
+    expect(screen.queryByRole('img', { name: 'Current voice' })).toBeNull()
+    expect(screen.queryByText('Role')).toBeNull()
+  })
+
+  it('loadingLabel defaults to Cast copy and passes a host label to the table', async () => {
+    const { rerender } = render(VoiceBrowser, { props: { status: { kind: 'loading' } } })
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the voices…')
+    await rerender({ loadingLabel: 'Reading your voices…' })
+    expect(screen.getByRole('status')).toHaveTextContent('Reading your voices…')
+    expect(screen.queryByText('Reading the voices…')).toBeNull()
+  })
+
+  it('empty defaults to Cast copy; a host empty replaces it, but a filtered empty table still says No voices match.', async () => {
+    const { rerender } = render(VoiceBrowser, { props: { voices: [] } })
+    expect(screen.getByText('Engine offers no voices to cast.')).toBeInTheDocument()
+    await rerender({ empty: 'Engine offers no voices.' })
+    expect(screen.getByText('Engine offers no voices.')).toBeInTheDocument()
+    expect(screen.queryByText('Engine offers no voices to cast.')).toBeNull()
+    await rerender({ voices, query: 'absent' })
+    expect(screen.getByText('No voices match.')).toBeInTheDocument()
+    expect(screen.queryByText('Engine offers no voices.')).toBeNull()
+  })
+
+  // #250 decision §4: a count is drawn only once there is something to count, for every host.
+  const count = (container) => container.querySelector('.voice-browser__count')
+  it('draws no count while the first read has no rows', () => {
+    const { container } = render(VoiceBrowser, { props: { voices: [], status: { kind: 'loading' } } })
+    expect(count(container)).toBeNull()
+    expect(screen.queryByText('0 of 0')).toBeNull()
+  })
+  it('keeps the count while a re-read holds rows', () => {
+    const { container } = render(VoiceBrowser, { props: { voices, status: { kind: 'loading' } } })
+    expect(count(container)).toHaveTextContent('3 of 3')
+  })
+  it('draws no count when a read failed with no rows, and keeps it when rows were kept', async () => {
+    const { container, rerender } = render(VoiceBrowser, { props: { voices: [], status: { kind: 'failed', message: "Couldn't read the voices." } } })
+    expect(count(container)).toBeNull()
+    await rerender({ voices })
+    expect(count(container)).toHaveTextContent('3 of 3')
+  })
+  it('says 0 of 0 once loaded and empty', () => {
+    const { container } = render(VoiceBrowser, { props: { voices: [] } })
+    expect(count(container)).toHaveTextContent('0 of 0')
+  })
+})
+
 // Cast legibility K5 (#185): search covers what describes a voice, never its ids or URLs;
 // the facets summarise by count.
 describe('VoiceBrowser search scope and facet summary (Cast legibility K5)', () => {
@@ -378,6 +442,13 @@ describe('voiceColumns (Cast legibility K6, pure)', () => {
     expect(keys).toContain('tone')
     expect(keys).not.toContain('accent')
     expect(keys).not.toContain('ethnicity')
+  })
+
+  it('castColumns defaults to true; false leaves out current and used, whatever marks say (#250)', () => {
+    const marks = { current: 'a', usedBy: { a: ['Role'] } }
+    expect(voiceFields.voiceColumns(fields, varied, marks).map((c) => c.key)).toEqual(['play', 'current', 'name', 'tone', 'gender', 'age', 'accent', 'language', 'pitch', 'used'])
+    expect(voiceFields.voiceColumns(fields, varied, marks, { castColumns: true }).map((c) => c.key)).toEqual(['play', 'current', 'name', 'tone', 'gender', 'age', 'accent', 'language', 'pitch', 'used'])
+    expect(voiceFields.voiceColumns(fields, varied, marks, { castColumns: false }).map((c) => c.key)).toEqual(['play', 'name', 'tone', 'gender', 'age', 'accent', 'language', 'pitch'])
   })
 
   it('with no fields, today’s five apply', () => {

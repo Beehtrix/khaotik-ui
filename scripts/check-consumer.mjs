@@ -198,6 +198,10 @@ const probe = [
   'export const _hostFields: readonly VoiceField[] = [{ key: "tone", label: "Tone", value: (voice: Voice) => voice.tone }]',
   'export const _hostProfile: ComponentProps<typeof kit.VoiceProfile> = { voice: _hostVoice, fields: _hostFields }',
   'export const _browser: ComponentProps<typeof kit.VoiceBrowser> = { query: "", facets: { tone: ["Firm"] }, marks: { current: "voice", usedBy: { voice: ["Role"] } }, onfilter: filter => { void filter.query }, onplay: (id, options) => { void id; void options.alt } }',
+  // #250: a host other than Cast drops Cast's two columns and sets its own loading and empty copy.
+  'export const _libraryBrowser: ComponentProps<typeof kit.VoiceBrowser> = { castColumns: false, loadingLabel: "Reading your voices…", empty: "Engine offers no voices." }',
+  "export const _castColumnsExact: _Exact<NonNullable<ComponentProps<typeof kit.VoiceBrowser>['castColumns']>, boolean> = true",
+  "export const _browserCopyExact: _Exact<NonNullable<ComponentProps<typeof kit.VoiceBrowser>['loadingLabel' | 'empty']>, string> = true",
   'export const _summary: ComponentProps<typeof kit.CastingSummary> = { state: "unknown", onretry: () => {}, castHref: "#host-owned" }',
   'export const _inspector: ComponentProps<typeof kit.CharacterSide> = { casting: _summary, onCast: id => { void id }, narrator: true }',
   'export const _glyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "voice", inRow: true, playback: _playbackOwner.state }',

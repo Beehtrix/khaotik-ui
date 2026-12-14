@@ -28,9 +28,12 @@
    * @property {{key: string, dir: 1|-1}} [sort] Sort passed through to DataTable; Name A–Z by default.
    * @property {import('svelte').Snippet} [header] Host-owned Cast bar or other header.
    * @property {string} [uiId] Automation prefix.
+   * @property {boolean} [castColumns] Draws Cast's two columns, Current voice and Used in this story (#250). When false, neither is drawn and `marks` draws nothing; their keys stay reserved. Defaults to true.
+   * @property {string} [loadingLabel] What the table says while the voices are read. Defaults to Cast's 'Reading the voices…'.
+   * @property {string} [empty] What a loaded, unfiltered, empty catalog says. Defaults to Cast's 'Engine offers no voices to cast.'. A filtered empty table always says 'No voices match.'.
    */
   /** @type {Props} */
-  let { voices = [], fields = undefined, status = { kind: 'loaded' }, onretry = undefined, selected = '', onselect = undefined, onopen = undefined, marks = {}, playback = null, onplay = undefined, onstop = undefined, query = '', facets = {}, onfilter = undefined, sort = { key: 'name', dir: 1 }, header = undefined, uiId = 'voice-browser' } = $props()
+  let { voices = [], fields = undefined, status = { kind: 'loaded' }, onretry = undefined, selected = '', onselect = undefined, onopen = undefined, marks = {}, playback = null, onplay = undefined, onstop = undefined, query = '', facets = {}, onfilter = undefined, sort = { key: 'name', dir: 1 }, header = undefined, uiId = 'voice-browser', castColumns = true, loadingLabel = 'Reading the voices…', empty = 'Engine offers no voices to cast.' } = $props()
   /** @type {DataTable | undefined} */
   let table = $state()
   const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? new MediaQuery('(pointer: coarse)', false) : { current: false }
@@ -48,11 +51,11 @@
   }))
   const filtered = $derived(Boolean(query.trim()) || availableFacets.some(({ field }) => facets[field.key]?.length))
   /** The last columns' inputs and result: a prop re-sent unchanged rebuilds nothing, so it never re-measures. */
-  let lastColumns = { declared: /** @type {unknown} */ (null), voices: /** @type {unknown} */ (null), marks: /** @type {unknown} */ (null), out: /** @type {any[]} */ ([]) }
+  let lastColumns = { declared: /** @type {unknown} */ (null), voices: /** @type {unknown} */ (null), marks: /** @type {unknown} */ (null), castColumns: /** @type {unknown} */ (null), out: /** @type {any[]} */ ([]) }
   const columns = $derived.by(() => {
-    const using = { declared, voices, marks }
-    if (lastColumns.declared === using.declared && lastColumns.voices === using.voices && lastColumns.marks === using.marks) return lastColumns.out
-    const out = voiceColumns(using.declared, using.voices, using.marks).map((col) => (col.key === 'play' ? { ...col, cell: playCell } : col.key === 'current' ? { ...col, cell: currentCell } : col))
+    const using = { declared, voices, marks, castColumns }
+    if (lastColumns.declared === using.declared && lastColumns.voices === using.voices && lastColumns.marks === using.marks && lastColumns.castColumns === using.castColumns) return lastColumns.out
+    const out = voiceColumns(using.declared, using.voices, using.marks, { castColumns: using.castColumns }).map((col) => (col.key === 'play' ? { ...col, cell: playCell } : col.key === 'current' ? { ...col, cell: currentCell } : col))
     lastColumns = { ...using, out }
     return out
   })
@@ -80,11 +83,12 @@
   <div class="voice-browser__filters">
     <FilterField value={query} label="Search voices" placeholder="Search voices" oninput={(value) => onfilter?.({ query: value, facets })} />
     {#each availableFacets as { field, values: options, groups } (field.key)}<FacetMenu label={field.label} summary="count" note={field.note} {options} {groups} filterLabel={field.filterLabel} noMatch={field.noMatch} matchCount={field.matchCount} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
-    <span class="voice-browser__count">{narrowed.length} of {voices.length}</span>
+    <!-- Nothing to count until a read lands or rows are kept (#250 decision §4): no "0 of 0" while loading or failed. -->
+    {#if status.kind === 'loaded' || voices.length > 0}<span class="voice-browser__count">{narrowed.length} of {voices.length}</span>{/if}
   </div>
   {#if noSamples}<p class="voice-browser__note">Engine has no voice samples yet, so voices can't be heard here.</p>{/if}
   <!-- Never truncated: floors are measured over every voice, so a query or a facet never moves a column. -->
-  <DataTable bind:this={table} rows={narrowed} measureRows={voices} truncate={false} rowKey={(voice) => voice.id} label="Voices" {selected} {onselect} {onopen} onspace={(id) => onplay?.(id, { alt: false })} {sort} {status} {onretry} {uiId} loadingLabel="Reading the voices…" empty={filtered ? 'No voices match.' : 'Engine offers no voices to cast.'} {columns} />
+  <DataTable bind:this={table} rows={narrowed} measureRows={voices} truncate={false} rowKey={(voice) => voice.id} label="Voices" {selected} {onselect} {onopen} onspace={(id) => onplay?.(id, { alt: false })} {sort} {status} {onretry} {uiId} {loadingLabel} empty={filtered ? 'No voices match.' : empty} {columns} />
   {#if filtered && narrowed.length === 0 && status.kind === 'loaded'}<div class="voice-browser__clear"><Button onclick={() => onfilter?.({ query: '', facets: {} })}>Clear filters</Button></div>{/if}
 </div>
 
