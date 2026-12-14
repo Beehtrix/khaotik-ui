@@ -466,6 +466,43 @@ The host owns Engine adapters, permissions, catalog refresh and retry policy.
 The catalog's local diagnostic host and bundled khaosd clips prove neither
 Engine V2/narrator persistence nor provider/Alpine listening acceptance.
 
+**Offsets and seeks (#210).** `play(id, url, { startMs })` and
+`playSequence(items, { startMs, ... })` start that many milliseconds in. The
+offset is applied once the media's metadata has loaded. The duration can be
+reported before that: browsers fire `durationchange` first, so a snapshot can
+carry `durationMs` while the offset is still pending. Until the offset is
+applied, `elapsedMs` reads the requested offset, and it keeps that value if
+the attempt ends first (`unavailable`, or `error` from a failed URL, play or
+load). A sequence's `startMs` applies to `items[0]` only; if that item is skipped, the
+next one starts at 0. To start mid-story, slice the list. `seek(ms)` moves the
+playing item and returns `true`. It returns `false`, touching nothing, when
+nothing is playing: stopped, failed, unavailable, resolving a URL, in a gap or
+disposed. Before metadata, a seek replaces the pending offset. An invalid
+`startMs` or `seek` value (negative, `NaN`, infinite, not a number) throws
+`RangeError` synchronously, before anything is interrupted.
+
+An offset or seek **at or past the item's duration is a natural end**: a
+single play stops, and a sequence waits its gap and moves on. To mean "the end
+of this item", clamp to `durationMs`. An item whose `startMs` is at or past its
+end ends naturally at its metadata, before it starts playing, and waits its
+gap: it fires neither `onadvance` nor `onskip`.
+
+The owner has no pause. **Pause is stop plus resume:** read `elapsedMs`
+*before* `stop()` (the stopped snapshot reports 0), then resume with
+`startMs`:
+
+```js
+const resumeAt = owner.state.elapsedMs // before stop()
+owner.stop()
+// later, on Play:
+owner.playSequence(remainingItems, { resolveUrl, startMs: resumeAt })
+// inside the playing item, a move is a seek; fall back to a restart:
+if (!owner.seek(ms)) owner.playSequence(remainingItems, { resolveUrl, startMs: ms })
+```
+
+`play` with the active id still toggles to stop, so a move inside the playing
+item is `seek`, not `play`.
+
 ### Estimate labels
 
 Engine sends a price estimate as the shortest exact decimal string, or `null`.

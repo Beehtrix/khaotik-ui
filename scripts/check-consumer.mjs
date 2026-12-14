@@ -178,6 +178,10 @@ const probe = [
   'export const _lines: _LineItem[] = [{ id: "l1", label: "Line 1", noun: "line", scene: "s1" }]',
   'export const _sequenceOptions: PlaybackSequenceOptions<_LineItem> = { gapMs: 0, gapAfter: i => (i === 0 ? 250 : undefined), resolveUrl: async item => item.scene, onadvance: step => { void step.item.scene }, onskip: step => { void step.index }, onend: () => {}, onerror: failure => { void failure.error } }',
   'export const _sequence = (): Promise<void> => _playbackOwner.playSequence(_lines, _sequenceOptions)',
+  // #210: a resume starts at an offset, and a move inside the playing item is a seek.
+  'export const _resumePlay = (): Promise<void> => _playbackOwner.play("take", undefined, { label: "Take 3", noun: "take", startMs: 1500 })',
+  'export const _resumeSequence = (): Promise<void> => _playbackOwner.playSequence(_lines, { ..._sequenceOptions, startMs: 1500 })',
+  'export const _seek = (): boolean => _playbackOwner.seek(3000)',
   `import { estimateLabels, priceFigure, ESTIMATE_CAPTION } from '${PKG}/components/svelte/lib/estimate.js'`,
   'export const _estimate: { approx: string; about: string; words: string } | null = estimateLabels("0.000594")',
   'export const _estimateFigure: string | null = priceFigure(null)',

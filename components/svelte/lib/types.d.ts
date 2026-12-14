@@ -105,7 +105,7 @@ export type PlaybackState = {
     id: string | null;
     state: "stopped" | "busy" | "playing" | "error" | "unavailable";
     /**
-     * Measured elapsed time, bounded by a known duration.
+     * Measured elapsed time, bounded by a known duration. Until a requested offset is applied at metadata, that offset — also kept when the attempt ends first (`unavailable`, or `error` from a failed URL, play or load).
      */
     elapsedMs: number;
     /**

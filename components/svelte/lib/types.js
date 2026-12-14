@@ -101,7 +101,7 @@
  * @typedef {Object} PlaybackState
  * @property {string | null} id The active or failed voice, or null after stop.
  * @property {'stopped'|'busy'|'playing'|'error'|'unavailable'} state
- * @property {number} elapsedMs Measured elapsed time, bounded by a known duration.
+ * @property {number} elapsedMs Measured elapsed time, bounded by a known duration. Until a requested offset is applied at metadata, that offset — also kept when the attempt ends first (`unavailable`, or `error` from a failed URL, play or load).
  * @property {number | null} durationMs Measured finite positive duration; null until known.
  * @property {string | null} error Safe user-facing reason, never a native error message or URL.
  */

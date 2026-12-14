@@ -12,11 +12,13 @@ export function createPlayback({ createAudio }?: {
     createAudio?: () => HTMLAudioElement;
 }): {
     readonly state: import("./types.js").PlaybackState;
-    play: (id: string, url: string | null | undefined, { label, noun }?: {
+    play: (id: string, url: string | null | undefined, { label, noun, startMs }?: {
         label?: string;
         noun?: string;
+        startMs?: number;
     }) => Promise<void>;
     playSequence: <T extends PlaybackItem>(items: readonly T[], options: PlaybackSequenceOptions<T>) => Promise<void>;
+    seek: (ms: number) => boolean;
     stop: () => void;
     /** @param {(state: import('./types.js').PlaybackState) => void} observer */
     subscribe(observer: (state: import("./types.js").PlaybackState) => void): () => void;
@@ -65,6 +67,10 @@ export type PlaybackSequenceOptions<T extends PlaybackItem = PlaybackItem> = {
      * Asked for each item's URL just before it plays — never prefetched, never stored. A null or blank URL skips the item; a throw or rejection ends the sequence through `onerror`.
      */
     resolveUrl: (item: T) => Promise<string | null | undefined> | string | null | undefined;
+    /**
+     * Milliseconds into `items[0]` to start from, applied once its metadata has loaded; default 0. Finite and non-negative. Discarded if `items[0]` is skipped; later items start at 0. At or past the item's duration it ends naturally and the sequence moves on, so clamp to `durationMs` to mean "the end of this item".
+     */
+    startMs?: number;
     /**
      * Milliseconds of silence after an item ends naturally and before the next one resolves. Finite and non-negative; default 0. Skipped items add no gap; there is no trailing gap.
      */

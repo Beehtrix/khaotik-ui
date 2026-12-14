@@ -1,3 +1,5 @@
+import { applyOffset, checkOffset } from './media-offset.js'
+
 /**
  * One entry of a host's ordered sequence. It carries host identity and words only —
  * never a URL, an Engine record, a chosen-take policy or a cast order.
@@ -26,6 +28,7 @@
  * @template {PlaybackItem} [T=PlaybackItem]
  * @typedef {Object} PlaybackSequenceOptions
  * @property {(item: T) => Promise<string | null | undefined> | string | null | undefined} resolveUrl Asked for each item's URL just before it plays — never prefetched, never stored. A null or blank URL skips the item; a throw or rejection ends the sequence through `onerror`.
+ * @property {number} [startMs] Milliseconds into `items[0]` to start from, applied once its metadata has loaded; default 0. Finite and non-negative. Discarded if `items[0]` is skipped; later items start at 0. At or past the item's duration it ends naturally and the sequence moves on, so clamp to `durationMs` to mean "the end of this item".
  * @property {number} [gapMs] Milliseconds of silence after an item ends naturally and before the next one resolves. Finite and non-negative; default 0. Skipped items add no gap; there is no trailing gap.
  * @property {(index: number) => number | null | undefined} [gapAfter] Overrides `gapMs` after item `index` ends; null/undefined falls back to `gapMs`. An invalid value or a throw ends the sequence through `onerror`.
  * @property {(step: PlaybackStep<T>) => void} [onadvance] An item started playing.
@@ -64,7 +67,11 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
   const observers = new Set()
   /** @type {HTMLAudioElement | null} The one element; it outlives every attempt and run. */
   let audio = null
-  /** @type {{started: boolean, handlers: Map<string, () => void>} | null} The current attempt's identity, separate from the element's. */
+  /**
+   * The current attempt's identity, separate from the element's. `offset` is the pending
+   * start (ms), or null when none is pending; `seek` exists once the attempt owns the element.
+   * @type {{started: boolean, handlers: Map<string, () => void>, offset: number | null, seek: ((ms: number) => void) | null} | null}
+   */
   let active = null
   /** @type {{timer: ReturnType<typeof setTimeout> | undefined, settle: () => void} | null} The running sequence. */
   let run = null
@@ -115,11 +122,14 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
    * Start `url` on the one element as a new attempt. Saved media callbacks and the play
    * promise check the attempt's identity, so stale work can never touch the attempt that
    * now owns the element — not even to pause it.
+   * An offset is held on the attempt until metadata, so it dies with the attempt.
    * @param {string} url @param {string} label @param {string} noun
    * @param {{onstart?: () => void, onended: () => void, onfail: (error: string) => void}} hooks
+   * @param {number | null} offset Pending start in ms, or null to start at 0.
    */
-  async function attempt(url, label, noun, hooks) {
-    const current = { started: false, handlers: new Map() }
+  async function attempt(url, label, noun, hooks, offset) {
+    /** @type {NonNullable<typeof active>} */
+    const current = { started: false, handlers: new Map(), offset, seek: null }
     active = current
     const live = () => active === current && !disposed
     let started = false
@@ -132,12 +142,23 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
         current.handlers.set(name, handler)
         media.addEventListener(name, handler)
       }
+      /** Publish the measured position, or the requested one while an offset is pending. */
       const progress = () => {
         const durationMs = Number.isFinite(media.duration) && media.duration > 0 ? media.duration * 1000 : null
+        if (current.offset !== null) { update({ durationMs, elapsedMs: current.offset }); return }
         const elapsed = Number.isFinite(media.currentTime) ? Math.max(0, media.currentTime * 1000) : 0
         update({ durationMs, elapsedMs: durationMs === null ? elapsed : Math.min(elapsed, durationMs) })
       }
-      on('loadedmetadata', progress)
+      // The one metadata step: place the element (or end it) before the only publish, so a
+      // subscriber acts on an attempt with nothing left pending (#210, C1).
+      on('loadedmetadata', () => {
+        if (current.offset !== null) {
+          const offset = current.offset
+          current.offset = null
+          if (applyOffset(media, offset / 1000) === 'end') { hooks.onended(); return }
+        }
+        progress()
+      })
       on('durationchange', progress)
       on('timeupdate', progress)
       on('waiting', () => update({ state: 'busy' }))
@@ -147,6 +168,15 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
         release()
         hooks.onfail(`Couldn't play ${label}'s ${noun}. The ${noun} couldn't be decoded or loaded.`)
       })
+      // A seek writes media first and publishes after; a `'seeked'` or `'end'` seek
+      // supersedes the pending offset before anything else runs (#210, G1).
+      current.seek = (ms) => {
+        const placed = applyOffset(media, ms / 1000)
+        if (placed === 'pending') { current.offset = ms; update({ elapsedMs: ms }); return }
+        current.offset = null
+        if (placed === 'end') { hooks.onended(); return }
+        progress()
+      }
       media.src = url
       await media.play()
       if (!live()) return
@@ -166,21 +196,29 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
    * URL is used only for this attempt; pass the host's refreshed URL again on an explicit retry.
    * @param {string} id
    * @param {string | null | undefined} url
-   * @param {{label?: string, noun?: string}} [options] `noun` names the media in failure copy; default "sample".
+   * @param {{label?: string, noun?: string, startMs?: number}} [options] `noun` names the media in failure copy; default "sample". `startMs` starts that far in, once metadata has loaded; default 0. At or past the duration it ends naturally, so clamp to `durationMs` to mean "the end".
+   * @returns {Promise<void>}
+   * @throws {RangeError} Synchronously, before any takeover, for a negative, non-finite or non-number `startMs`.
    */
-  async function play(id, url, { label = id, noun = 'sample' } = {}) {
+  function play(id, url, { label = id, noun = 'sample', startMs = 0 } = {}) {
+    checkOffset(startMs, 'startMs')
+    return start(id, url, label, noun, startMs)
+  }
+
+  /** `play`'s body, after validation. @param {string} id @param {string | null | undefined} url @param {string} label @param {string} noun @param {number} startMs */
+  async function start(id, url, label, noun, startMs) {
     if (disposed) return
     if (active && state.id === id) { stop(); return }
     cancel()
     release()
     const mine = turn
-    update({ id, state: 'busy', elapsedMs: 0, durationMs: null, error: null })
+    update({ id, state: 'busy', elapsedMs: startMs, durationMs: null, error: null })
     if (turn !== mine) return
     if (!url?.trim()) {
       update({ state: 'unavailable', error: `There's no ${noun} of ${label} yet.` })
       return
     }
-    await attempt(url, label, noun, { onended: stop, onfail: (error) => update({ state: 'error', error }) })
+    await attempt(url, label, noun, { onended: stop, onfail: (error) => update({ state: 'error', error }) }, startMs > 0 ? startMs : null)
   }
 
   /**
@@ -192,12 +230,13 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
    * @param {readonly T[]} items
    * @param {PlaybackSequenceOptions<T>} options
    * @returns {Promise<void>} Settles when the sequence ends, fails or is cancelled; never rejects.
-   * @throws {TypeError | RangeError} Synchronously, for a missing `resolveUrl` or an invalid `gapMs`.
+   * @throws {TypeError | RangeError} Synchronously, for a missing `resolveUrl` or an invalid `gapMs` or `startMs`.
    */
   function playSequence(items, options) {
-    const { gapMs = 0, gapAfter, resolveUrl, onadvance, onskip, onend, onerror } = options
+    const { gapMs = 0, startMs = 0, gapAfter, resolveUrl, onadvance, onskip, onend, onerror } = options
     if (typeof resolveUrl !== 'function') throw new TypeError('playSequence needs a resolveUrl function')
     if (!isGap(gapMs)) throw new RangeError('gapMs must be a finite, non-negative number of milliseconds')
+    checkOffset(startMs, 'startMs')
     if (disposed) return Promise.resolve()
     cancel()
     release()
@@ -219,12 +258,15 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
         settle()
       }
 
-      /** @param {number} index @param {string} error */
-      function fail(index, error) {
+      /**
+       * @param {number} index @param {string} error
+       * @param {Partial<import('./types.js').PlaybackState>} [position] Published with the error when nothing has published this item's position yet.
+       */
+      function fail(index, error, position) {
         if (!live()) return
         run = null
         release()
-        update({ id: list[index].id, state: 'error', error })
+        update({ ...position, id: list[index].id, state: 'error', error })
         onerror?.({ item: list[index], index, error })
         settle()
       }
@@ -233,7 +275,9 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
       async function from(index) {
         for (; index < list.length; index++) {
           const item = list[index], [label, noun] = words(item)
-          update({ id: item.id, state: 'busy', elapsedMs: 0, durationMs: null, error: null })
+          // Only items[0] carries the offset; skipping it discards the offset.
+          const offset = index === 0 && startMs > 0 ? startMs : null
+          update({ id: item.id, state: 'busy', elapsedMs: offset ?? 0, durationMs: null, error: null })
           if (!live()) return
           let url
           try {
@@ -253,7 +297,7 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
             onstart: () => onadvance?.({ item, index: at }),
             onended: () => after(at),
             onfail: (error) => fail(at, error),
-          })
+          }, offset)
           return
         }
         end()
@@ -289,7 +333,8 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
       try {
         element()
       } catch (error) {
-        fail(0, failure(error, ...words(list[0])))
+        // Before any item publishes: the requested offset, not the last attempt's position.
+        fail(0, failure(error, ...words(list[0])), { elapsedMs: startMs, durationMs: null })
         return
       }
       if (!live()) return
@@ -297,10 +342,27 @@ export function createPlayback({ createAudio = () => new Audio() } = {}) {
     })
   }
 
+  /**
+   * Move the playing item to `ms`. Before its metadata this replaces the pending offset; at or
+   * past its duration it ends the item naturally (a sequence moves on). Touches media first
+   * and publishes after; never acts on anything but the current attempt.
+   * @param {number} ms
+   * @returns {boolean} False, touching nothing, when nothing is playing or about to play: stopped, failed, unavailable, resolving a URL, in a gap, or disposed.
+   * @throws {RangeError} For a negative, non-finite or non-number `ms`.
+   */
+  function seek(ms) {
+    checkOffset(ms, 'seek')
+    const current = active
+    if (!current?.seek) return false
+    current.seek(ms)
+    return true
+  }
+
   return {
     get state() { return state },
     play,
     playSequence,
+    seek,
     stop,
     /** @param {(state: import('./types.js').PlaybackState) => void} observer */
     subscribe(observer) {
