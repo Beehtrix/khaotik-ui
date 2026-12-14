@@ -4,19 +4,26 @@ import { tick } from 'svelte'
 import CastWorkspaceFixture from './cast/CastWorkspaceFixture.svelte'
 
 // Diagnostic local media/state only; these are not captured Engine DTOs.
+// The owner reuses one element (#187): each play() call gets its own deferred handle,
+// and `first(name)` keeps the first attempt's handler so it can be replayed stale.
 function mediaFactory() {
   const media = []
   const createAudio = () => {
-    const handlers = new Map(), saved = new Map()
-    let resolve, reject
-    const promise = new Promise((yes, no) => { resolve = yes; reject = no })
+    const handlers = new Map(), saved = [], plays = []
     const audio = {
       src: '', currentTime: 0, duration: NaN,
-      pause: vi.fn(), load: vi.fn(), play: vi.fn(() => promise),
+      pause: vi.fn(), load: vi.fn(),
+      play: vi.fn(() => { const handle = {}; handle.promise = new Promise((yes, no) => { handle.resolve = yes; handle.reject = no }); plays.push(handle); return handle.promise }),
       removeAttribute: vi.fn(),
-      addEventListener: (name, handler) => { handlers.set(name, handler); saved.set(name, handler) },
-      removeEventListener: (name, handler) => { if (handlers.get(name) === handler) handlers.delete(name) },
-      resolve, reject, handlers, saved,
+      addEventListener: (name, handler) => {
+        if (!handlers.has(name)) handlers.set(name, new Set())
+        handlers.get(name).add(handler); saved.push({ name, handler })
+      },
+      removeEventListener: (name, handler) => { handlers.get(name)?.delete(handler) },
+      first: (name) => saved.find((entry) => entry.name === name)?.handler,
+      listening: (handler) => [...handlers.values()].some((each) => each.has(handler)),
+      listeners: () => [...handlers.values()].reduce((count, each) => count + each.size, 0),
+      plays,
     }
     media.push(audio)
     return audio
@@ -94,22 +101,24 @@ describe('controlled Cast workspace (#175)', () => {
     await fireEvent.click(browser.querySelector('button[aria-label="Play Voice A\'s sample"]'))
     expect(media).toHaveLength(1)
     expect(oncast).not.toHaveBeenCalled()
-    const old = media[0]
+    const audio = media[0]
+    const old = ['ended', 'error', 'timeupdate', 'loadedmetadata', 'waiting'].map((name) => audio.first(name))
     await fireEvent.click(container.querySelector('[data-ui-id="cast-bar.current"] button'))
-    expect(media).toHaveLength(2)
-    expect(old.pause).toHaveBeenCalled()
-    media[1].resolve()
+    expect(media).toHaveLength(1)
+    expect(audio.pause).toHaveBeenCalled()
+    audio.plays[1].resolve()
     await tick()
     expect([...container.querySelectorAll('button[aria-label="Stop Voice B\'s sample"]')]).toHaveLength(4)
-    old.resolve()
+    audio.plays[0].resolve()
     await tick()
-    for (const name of ['ended', 'error', 'timeupdate', 'loadedmetadata', 'waiting']) old.saved.get(name)?.()
+    for (const handler of old) handler()
     await tick()
     expect([...container.querySelectorAll('button[aria-label="Stop Voice B\'s sample"]')]).toHaveLength(4)
     expect(oncast).not.toHaveBeenCalled()
-    expect(old.handlers.size).toBe(0)
+    expect(old.some((handler) => audio.listening(handler))).toBe(false)
+    const pauses = audio.pause.mock.calls.length
     unmount()
-    expect(media[1].pause).toHaveBeenCalled()
-    expect(media[1].handlers.size).toBe(0)
+    expect(audio.pause.mock.calls.length).toBeGreaterThan(pauses)
+    expect(audio.listeners()).toBe(0)
   })
 })
