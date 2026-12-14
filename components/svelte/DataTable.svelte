@@ -19,7 +19,7 @@
   import { MediaQuery } from 'svelte/reactivity'
   import Button from './Button.svelte'
   import Icon from './Icon.svelte'
-  import { fitColumns, flattenGroups, itemOffsets, offsetWindow, rowWindow, textTracks, trackFloor, visibleRows } from './lib/table.js'
+  import { fitColumns, flattenGroups, itemOffsets, leadWindow, offsetWindow, rowWindow, textTracks, trackFloor, visibleRows } from './lib/table.js'
 
   /**
    * @typedef {import('./lib/table.js').Column<any> & { cell?: import('svelte').Snippet<[any]> }} TableColumn
@@ -51,6 +51,7 @@
    * @property {() => void} [onretry] Try again after a failed read. Absent, the failure shows no button.
    * @property {string} [loadingLabel] What a table still reading says.
    * @property {readonly any[]} [pinned] Rows pinned above the header, set off by a hairline: never sorted, filtered or counted with the body. They take the same columns, and the keyboard walks into them from the first row.
+   * @property {'above' | 'body'} [pinnedPlacement] Provisional (Cast legibility). `body` places the pinned rows under the column header, at the top of the body, where they scroll with it and read as rows (no hairline). They render in every state: with no rows, while reading and after a failed read, before the status. They are never virtualized, so pass only a few. Default `above`.
    * @property {boolean} [truncate] Provisional (Cast legibility). `false` never cuts text: cells, headers and subtitles wrap at word boundaries (never inside a word), rows grow to fit and are measured, and each `fit` column's track is measured from its text so its floor is its widest word. Floors are measured with a canvas from the table's computed fonts (letter-spacing assumed 0) when `measureRows` or the columns change; never on scroll, sort, filter, selection, focus or `current`. The fonts are read once, when the table enters this mode, and a web font that loads later is not re-measured: a host loading one must load it before mounting the table. Without a canvas (SSR) the declared widths stand. Columns then drop by `priority` against the body's own width, and below the floor the body scrolls sideways. Default `true`, the legacy ellipsis.
    * @property {readonly any[]} [measureRows] Provisional (Cast legibility). The rows `fit` floors are measured over in a `truncate={false}` table; pass the whole unfiltered set so filtering never moves a column. Defaults to `rows` plus `pinned`.
    * @property {string} [uiId] The `data-ui-id` prefix (audit §3.14).
@@ -85,6 +86,7 @@
     loadingLabel = 'Reading…',
     truncate = true,
     measureRows = undefined,
+    pinnedPlacement = 'above',
     uiId = 'table',
   } = $props()
 
@@ -145,8 +147,13 @@
   /** A column with a subtitle makes rows differ in height, so they are measured as wrapped rows are. */
   const variableRows = $derived(wrap || !truncate || columns.some((c) => c.subtitle))
   const offsets = $derived(variableRows ? itemOffsets(items.length, (i) => heights.get(itemKey(i)), effectiveRowHeight) : null)
-  const win = $derived(offsets ? offsetWindow(offsets, scrollTop, height, overscan) : rowWindow(scrollTop, height, effectiveRowHeight, items.length, overscan))
-  /** Item `i`'s top edge in px. @param {number} i */
+  /** Body-pinned rows sit in the scroller above the body rows, `lead` px tall. */
+  const inBody = $derived(pinnedPlacement === 'body' && pinned.length > 0)
+  let lead = $state(0)
+  const leadPx = $derived(inBody ? lead : 0)
+  const view = $derived(leadWindow(scrollTop, height, leadPx))
+  const win = $derived(offsets ? offsetWindow(offsets, view.scrollTop, view.viewportHeight, overscan) : rowWindow(view.scrollTop, view.viewportHeight, effectiveRowHeight, items.length, overscan))
+  /** Item `i`'s top edge in px, within the body rows. @param {number} i */
   const topOf = (i) => (offsets ? (offsets[i] ?? 0) : i * effectiveRowHeight)
   const total = $derived(offsets ? (offsets[items.length] ?? 0) : items.length * effectiveRowHeight)
 
@@ -268,8 +275,9 @@
 
   /** Scroll only: current following must never focus or select. @param {number} i */
   function scrollIntoView(i) {
-    const top = topOf(i)
-    const bottom = offsets ? topOf(i + 1) : top + effectiveRowHeight
+    // In the scroller's coordinates: body-pinned rows sit above the body rows.
+    const top = topOf(i) + leadPx
+    const bottom = (offsets ? topOf(i + 1) : topOf(i) + effectiveRowHeight) + leadPx
     if (top < scrollTop) scrollTop = top
     else if (bottom > scrollTop + height) scrollTop = Math.max(0, bottom - height)
     if (scroller) scroller.scrollTop = scrollTop
@@ -321,6 +329,10 @@
 
   /** Focus pinned row `k` without changing controlled selection. @param {number} k */
   async function focusPinned(k) {
+    if (inBody && scroller) {
+      scrollTop = 0
+      scroller.scrollTop = 0
+    }
     await tick()
     const row = grid?.querySelector(`[data-pinned="${k}"]`)
     row?.focus?.()
@@ -457,6 +469,29 @@
   </div>
 {/snippet}
 
+{#snippet pinnedRow(/** @type {any} */ row, /** @type {number} */ k)}
+  {@const id = rowKey(row)}
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div
+    class="table__row table__data"
+    class:table__data--selected={selected !== '' && id === selected}
+    role="row"
+    aria-rowindex={inBody ? k + 2 : k + 1}
+    aria-busy={busy?.(row) || undefined}
+    aria-selected={selected !== '' && id === selected}
+    aria-current={current && id === current ? 'true' : undefined}
+    tabindex={pinnedTabStop === k ? 0 : -1}
+    data-pinned={k}
+    data-ui-id="{uiId}.row.{id}"
+    onclick={() => {
+      if (id !== selected) onselect?.(id)
+      if (openOnClick) onopen?.(id)
+    }}
+    ondblclick={() => openOnClick || onopen?.(id)}>
+    {@render cells(row)}
+  </div>
+{/snippet}
+
 {#snippet cells(/** @type {any} */ row)}
   {#each fitted as col, n (col.key)}
     <div class="table__cell" class:table__cell--end={col.align === 'end'} role="gridcell" {@attach cellControls}>
@@ -501,34 +536,13 @@
       <span class="table__header">M</span><span class="table__cell">M</span><span class="table__subtitle">M</span>
     </div>
   {/if}
-  {#if pinned.length}
+  {#if pinned.length && !inBody}
     <div class="table__pinned" role="rowgroup" bind:this={pinnedRows}>
-      {#each pinned as row, k (rowKey(row))}
-        {@const id = rowKey(row)}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <div
-          class="table__row table__data"
-          class:table__data--selected={selected !== '' && id === selected}
-          role="row"
-          aria-rowindex={k + 1}
-          aria-busy={busy?.(row) || undefined}
-          aria-selected={selected !== '' && id === selected}
-          aria-current={current && id === current ? 'true' : undefined}
-          tabindex={pinnedTabStop === k ? 0 : -1}
-          data-pinned={k}
-          data-ui-id="{uiId}.row.{id}"
-          onclick={() => {
-            if (id !== selected) onselect?.(id)
-            if (openOnClick) onopen?.(id)
-          }}
-          ondblclick={() => openOnClick || onopen?.(id)}>
-          {@render cells(row)}
-        </div>
-      {/each}
+      {#each pinned as row, k (rowKey(row))}{@render pinnedRow(row, k)}{/each}
     </div>
   {/if}
   <div class="table__head" role="rowgroup" bind:this={head}>
-    <div class="table__row" role="row" aria-rowindex={pinned.length + 1}>
+    <div class="table__row" role="row" aria-rowindex={inBody ? 1 : pinned.length + 1}>
       {#each fitted as col (col.key)}
         <div class="table__header" class:table__cell--end={col.align === 'end'} role="columnheader" aria-sort={ariaSort(col)} data-ui-id="{uiId}.header.{col.key}">
           {#if col.sortable === false}
@@ -556,10 +570,16 @@
     onscroll={(e) => {
       scrollTop = e.currentTarget.scrollTop
       // The header and the pinned rows sit outside the scroller; they follow it sideways.
+      // Body-pinned rows scroll with the body; only rows pinned above need following.
       if (head) head.scrollLeft = e.currentTarget.scrollLeft
-      if (pinnedRows) pinnedRows.scrollLeft = e.currentTarget.scrollLeft
+      if (pinnedRows && !inBody) pinnedRows.scrollLeft = e.currentTarget.scrollLeft
     }}>
-    {#if items.length === 0 && status.kind === 'loading'}
+    {#if inBody}
+      <!-- Before every status branch, so the pinned rows show with no rows, reading or failed. -->
+      <div class="table__lead" role="none" bind:offsetHeight={lead}>
+        {#each pinned as row, k (rowKey(row))}{@render pinnedRow(row, k)}{/each}
+      </div>
+    {/if}{#if items.length === 0 && status.kind === 'loading'}
       <p class="table__empty" role="status">{loadingLabel}</p>
     {:else if items.length === 0 && status.kind === 'failed'}
       {@render failure(status.message)}
@@ -627,6 +647,9 @@
     flex: none;
     overflow: hidden;
     border-bottom: var(--size-stroke-hairline) solid var(--border-default);
+  }
+  .table__lead {
+    min-width: var(--table-floor, 0);
   }
   .table__head {
     flex: none;

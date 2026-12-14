@@ -121,6 +121,19 @@ export function textTokens(text: string): string[];
  */
 export function textTracks<T>(columns: readonly Column<T>[], rows: readonly T[], measure: TextMeasure | null | undefined): string[];
 /**
+ * The body rows' own scroll offset and visible height when a block of `lead` px (DataTable's
+ * body-pinned rows) sits above them inside the same scroller: the block scrolls away first,
+ * and while any of it shows, it takes that much of the viewport.
+ * @param {number} scrollTop The scroller's offset.
+ * @param {number} viewportHeight The scroller's height.
+ * @param {number} lead The pinned block's height in px.
+ * @returns {{ scrollTop: number, viewportHeight: number }}
+ */
+export function leadWindow(scrollTop: number, viewportHeight: number, lead: number): {
+    scrollTop: number;
+    viewportHeight: number;
+};
+/**
  * One column. `value` drives filtering, sorting and the default cell.
  */
 export type Column<T> = {
