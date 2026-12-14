@@ -10,6 +10,11 @@
   //
   // Authored rather than adopted: Ark has no equivalent, and there is no
   // behaviour here to get wrong — it is a labelled region with a dismiss button.
+  //
+  // `actions` carries the host's next step (Resume, Try again) as its own kit
+  // Buttons, under the message (KP11, #194). The banner stays binary: an action
+  // is not a third tone, and a notice that is neither done nor failed is the
+  // host's plain text, not a banner.
   import Icon from './Icon.svelte'
 
   /**
@@ -23,6 +28,7 @@
    * @property {string} [detail] The engine's message, verbatim. Rendered monospace and **never truncated** — an error clipped mid-sentence reads as complete, which is worse than showing none.
    * @property {boolean} [dismissible] Whether to render the dismiss control.
    * @property {() => void} [onDismiss] Reports a dismiss. Removing the banner is yours.
+   * @property {import('svelte').Snippet} [actions] Your next step for the outcome, such as Resume or Try again: your own kit `Button`s, under the message. Omit it and the banner has none.
    */
 
   /** @type {Props} */
@@ -40,6 +46,7 @@
     detail = '',
     dismissible = true,
     onDismiss = undefined,
+    actions = undefined,
   } = $props()
 
   const icon = $derived(tone === 'error' ? 'warning-circle' : 'check-circle')
@@ -59,6 +66,9 @@
       <!-- The engine's words, presented as quoted material rather than as our
            prose, so a reader can tell which half came from where. -->
       <p class="outcome__detail">{detail}</p>
+    {/if}
+    {#if actions}
+      <div class="outcome__actions">{@render actions()}</div>
     {/if}
   </div>
 
@@ -132,6 +142,13 @@
     color: var(--text-secondary);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+
+  .outcome__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-xs);
+    margin-top: var(--spacing-xs);
   }
 
   .outcome__dismiss {

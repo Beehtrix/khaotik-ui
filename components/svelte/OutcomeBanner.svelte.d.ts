@@ -24,6 +24,10 @@ declare const OutcomeBanner: import("svelte").Component<{
      * Reports a dismiss. Removing the banner is yours.
      */
     onDismiss?: () => void;
+    /**
+     * Your next step for the outcome, such as Resume or Try again: your own kit `Button`s, under the message. Omit it and the banner has none.
+     */
+    actions?: import("svelte").Snippet;
 }, {}, "">;
 type Props = {
     /**
@@ -46,4 +50,8 @@ type Props = {
      * Reports a dismiss. Removing the banner is yours.
      */
     onDismiss?: () => void;
+    /**
+     * Your next step for the outcome, such as Resume or Try again: your own kit `Button`s, under the message. Omit it and the banner has none.
+     */
+    actions?: import("svelte").Snippet;
 };

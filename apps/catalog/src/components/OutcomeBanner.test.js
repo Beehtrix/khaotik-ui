@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/svelte'
+import { render, screen, fireEvent, within } from '@testing-library/svelte'
+import { createRawSnippet } from 'svelte'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import OutcomeBanner from '@khaos-machine/khaotik-ui/components/svelte/OutcomeBanner.svelte'
@@ -91,6 +92,35 @@ describe('OutcomeBanner dismissal', () => {
     render(OutcomeBanner, { props: { tone: 'success', title: 'Done' } })
     await fireEvent.click(screen.getByRole('button', { name: /Dismiss/ }))
     expect(screen.getByText('Done')).toBeInTheDocument()
+  })
+})
+
+// KP11 (#194): an outcome may carry the host's next step — Resume, Try again — as an
+// `actions` snippet of the host's own kit Buttons. The banner stays binary: actions add no
+// tone, and an outcome without them renders exactly as before.
+describe('OutcomeBanner actions', () => {
+  const tryAgain = createRawSnippet(() => ({ render: () => '<button type="button">Try again</button>' }))
+
+  it('renders the host’s actions inside the banner, after the engine’s message', () => {
+    const { container } = render(OutcomeBanner, {
+      props: { tone: 'error', title: 'Could not delete project', detail: ENGINE_ERROR, actions: tryAgain },
+    })
+    const button = within(screen.getByRole('alert')).getByRole('button', { name: 'Try again' })
+    const actions = container.querySelector('.outcome__actions')
+    expect(actions).toContainElement(button)
+    const detail = screen.getByText(ENGINE_ERROR)
+    expect(detail.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps its dismiss control alongside the actions', () => {
+    render(OutcomeBanner, { props: { tone: 'success', title: 'Project deleted', actions: tryAgain } })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dismiss: Project deleted' })).toBeInTheDocument()
+  })
+
+  it('draws no actions row when the host passes none', () => {
+    const { container } = render(OutcomeBanner, { props: { tone: 'error', title: 'Could not delete project' } })
+    expect(container.querySelector('.outcome__actions')).toBeNull()
   })
 })
 

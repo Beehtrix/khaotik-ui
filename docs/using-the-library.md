@@ -290,7 +290,7 @@ import StatusPill from '@khaos-machine/khaotik-ui/components/svelte/StatusPill.s
 | `SegmentedControl` | Ark UI Segment Group in kit tokens — selects a value, does not reveal a panel. |
 | `Toggle` | Ark UI Switch in kit tokens — turns one setting on or off, with an optional `hint` line. |
 | `ConfirmDialog` | Ark UI Dialog in kit tokens. Always **names its target** — you pass `target` and `action`, and it builds the question. |
-| `OutcomeBanner` | The result of a mutation. Success or failure, with room for the engine's message **verbatim and untruncated**. |
+| `OutcomeBanner` | The result of a mutation. Success or failure, with room for the engine's message **verbatim and untruncated**, and an optional `actions` snippet for your next step (your own `Button`s). |
 | `ServiceStatusList` | The on-device engines from `GET /api/services`. Renders the daemon's own `name` — **no label table** — and shows start/stop disabled where a consumer is not permitted to call them. |
 
 `Menu`, `SegmentedControl`, `Toggle` and `ConfirmDialog` are **adopted, not

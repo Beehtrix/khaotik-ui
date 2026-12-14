@@ -3522,6 +3522,8 @@ export const fixtures = [
       { label: 'Failure', props: { tone: 'error', title: 'Could not delete project', detail: 'projectPath query param required' } },
       { label: 'Long engine message', props: { tone: 'error', title: 'Could not open project', detail: 'failed to open project at /Users/k/khaos/projects/broken in 4 places.kspd: the .kspd directory exists but contains no info.json, so it cannot be read as a project' } },
       { label: 'Not dismissible', props: { tone: 'error', title: 'Engine unreachable', detail: 'connection refused', dismissible: false } },
+      // KP11 (#194): the host's next step as its own kit Button, under the engine's message.
+      { label: 'With an action', props: { tone: 'error', title: 'Could not delete project', detail: 'projectPath query param required' }, snippets: { actions: [{ component: Button, props: { variant: 'secondary', children: buttonLabel('Try again') } }] } },
     ],
   },
   {
