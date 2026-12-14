@@ -18,6 +18,67 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.226.0] — Unreleased
+
+### Added
+
+- `DataTable` takes `multiselect` (#192, KP1), an opt-in multi-selection mode. The host owns the selection as a set
+  (`selection`, asked for through `onselection`) and the focused row as an id (`focused`, asked for through
+  `onfocuschange`), separately; echo both back or nothing moves. `selected` is ignored in this mode, `current` stays
+  independent, and Space, Return and `onopen` act on the focused row. The kit holds the Shift anchor itself. The
+  table shows no count and announces none: the host says "{n} selected" in its own live region. Without
+  `multiselect` the table behaves as before.
+- Multi-selection follows the macOS list conventions (#192). A click selects a row alone; Shift-click extends from
+  the anchor; ⌘-click (Ctrl-click off a Mac) toggles a row. A `groupBy` scene header selects its scene's shown rows;
+  with Shift it extends to the scene's far edge, and with ⌘ it adds the scene, or removes it when every shown row is
+  selected. ↑ ↓ PageUp PageDown Home End and type-ahead select the destination alone, and Shift extends with the move
+  keys. ⌘A (Ctrl+A off a Mac) replaces the selection with every body row that passes the filters, off-screen rows
+  included, so a selected row the filters hide leaves the selection; focus and the anchor stay. There is no keyboard
+  toggle for a single row.
+- `DataTable` takes `rowFilter` (#192): a predicate that hides the rows it rejects, as `filter` does, while they stay
+  in the collection, so a row a filter hides keeps its selection. A focused row a filter hides hands focus to the
+  next shown row in story order, else the nearest one before it. Ids that leave `rows` and `pinned` are pruned from
+  the selection through `onselection` once `status` is loaded, never while a read is in flight.
+- A Shift range (#192) is the selection as it stood when the anchor was set, plus the shown rows from the anchor to
+  the target, plus every selected row the filters hide. It decides only the shown rows between its ends, so a range
+  never removes a row the filters hide. After ⌘A, or once the host replaces `selection`, that selection is the one
+  the next range adds to.
+- Ranges and ⌘A run over the body rows only and never include `pinned` rows (#192). A pinned row joins the selection
+  by a click, a ⌘-click or a plain move, and a Shift move never enters the pinned rows.
+- The host may echo `selection` and `focused` late (#192), after the user's next gestures, as long as the echoes keep
+  the order of the reports. Every gesture, move, type-ahead, Space and Return builds on the table's own latest
+  report. A `selection` that matches no unechoed report is the host's own replacement, including an earlier report
+  echoed after a later one; one that only drops ids leaving `rows` in the same update is a prune. A `focused` that
+  matches no unechoed report is the host's own move, which the table adopts. The focus ring, the Tab stop and the
+  selection fill follow the host's props.
+- On a coarse pointer, multi-selection draws a leading checkbox column (#192). A row's checkbox toggles it, and a
+  tap on its text moves focus only. Each scene header has a tri-state checkbox (`aria-checked="mixed"` when some of
+  its shown rows are selected) that adds the scene, or removes it when every shown row is selected. The column's
+  header is named "Selected" in visually hidden text, and `aria-colcount` counts it.
+- `fitColumns` in `lib/table.js` takes an optional third argument, `reserved` (#192): px of the width taken by tracks
+  that are not columns. `DataTable` reserves the coarse checkbox track, one row high, before columns drop by
+  priority, with `truncate={false}` and in the default truncating mode. `lib/table.js` also exports `rangeIds`,
+  `shiftSelection`, `toggleIds`, `pruneSelection` and `nextShown`, the helpers the multi-selection uses.
+- The catalog adds a DataTable "Multi-select by scene (illustrative)" example.
+
+Two behaviours of the new mode to know:
+
+- In multi-selection, type-ahead starts from the table's latest focus report, not from `focused`. Each further letter
+  typed within 700ms searches the whole typed prefix again from the row after that focus, which is the row the
+  previous letter found, so typing "line" steps through successive matches rather than refining on the first.
+  Single-select type-ahead does the same once the host echoes `selected`; it is unchanged. Refining per letter is
+  #234.
+- A host Select all that equals the current selection does not reset the range base the way ⌘A does (A9). The next
+  Shift range adds to the base captured when the anchor was set.
+
+### Fixed
+
+- `Voice` and `VoiceField` are exported from the package index as type-only typedefs (#227), so a host can type
+  `VoiceBrowser`'s `fields` and `VoiceProfile`'s props without a deep import of `lib/types.js`. The runtime exports
+  are unchanged.
+- The npm package now ships `CHANGELOG.md` (#229). `check-consumer` fails when the packed tarball lacks it. The
+  preamble's link to `AGENTS.md`, which does not ship, now points at the repository copy on GitHub.
+
 ## [0.225.0] — Unreleased
 
 ### Added
