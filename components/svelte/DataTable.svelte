@@ -143,6 +143,8 @@
   // The checkbox track is one row high, so the columns fit in what it leaves.
   const fitted = $derived(fitColumns(sized, truncate ? width : bodyWidth, checks ? effectiveRowHeight : 0))
   let scrollTop = $state(0)
+  /** How far the body has scrolled from its inline start: keeps the selection bar (khaotik-ui#208) at the visible leading edge. */
+  let scrollInline = $state(0)
   let measured = $state(0)
   /** @type {HTMLDivElement | undefined} */
   let scroller = $state()
@@ -828,6 +830,7 @@
   style:--table-cols={tracks}
   style:--table-floor="{floor}px"
   style:--table-row={`${effectiveRowHeight}px`}
+  style:--table-scroll-inline="{scrollInline}px"
   bind:clientWidth={width}
   tabindex={gridTabStop ? 0 : -1}
   bind:this={grid}
@@ -883,6 +886,8 @@
     style:height={viewportHeight > 0 ? `${viewportHeight}px` : undefined}
     onscroll={(e) => {
       scrollTop = e.currentTarget.scrollTop
+      // Negative in a right-to-left body; the bar is placed from the inline start either way.
+      scrollInline = Math.abs(e.currentTarget.scrollLeft)
       // The header and the pinned rows sit outside the scroller; they follow it sideways.
       // Body-pinned rows scroll with the body; only rows pinned above need following.
       if (head) head.scrollLeft = e.currentTarget.scrollLeft
@@ -964,6 +969,9 @@
     font-size: var(--data-md-size);
     color: var(--text-primary);
     outline: none;
+    /* The table's layers paint as one box at z 0 in the host's context (#116): the rows'
+       selection bar and current mark sit at z-index 1. */
+    isolation: isolate;
   }
   .table__pinned {
     flex: none;
@@ -1120,6 +1128,15 @@
     position: relative;
     cursor: default;
     outline: none;
+    /* INTERIM (khaotik-ui#208, K 2026-12-14): the bar and the current mark paint above cell
+       content. Each row is its own stacking context, so they never paint over anything
+       outside the row: the sticky failure notice, host overlays. */
+    isolation: isolate;
+  }
+  /* Each cell is its own stacking context, so host content, whatever its z-index, stays
+     below the row's marks. */
+  .table__data > .table__cell {
+    isolation: isolate;
   }
   /* A neutral dashed inset stays distinct from selection fill and the solid focus ring. */
   .table__data[aria-current='true']::after {
@@ -1128,8 +1145,13 @@
     inset: var(--size-stroke-focus);
     border: var(--size-stroke-hairline) dashed var(--text-secondary);
     pointer-events: none;
+    /* Same layer as the bar and later in tree order, so the current mark stays above it. */
+    z-index: 1;
   }
-  /* Neutral selection on an existing surface while harvest gap 12 is open. */
+  /* Neutral selection on an existing surface while harvest gap 12 is open.
+     INTERIM (khaotik-ui#208, K 2026-12-14): that surface is about 1.1:1 against its
+     ground, so a selected row also carries a leading bar in --text-secondary. When
+     Andrew sets surface-selected (harvest gap 12), he decides whether the bar stays. */
   .table__data--selected {
     background: var(--surface-raised);
   }
@@ -1138,9 +1160,44 @@
   .table__data--focus {
     box-shadow: inset 0 0 0 var(--size-stroke-hairline) var(--text-secondary);
   }
+  /* The bar is paint only, full height, on the inline-start edge of every row with
+     aria-selected="true", single- or multi-select, pinned or body. It is offset by the body's
+     sideways scroll, so it stays at the visible leading edge, and abutting rows join into one
+     unbroken bar. It covers the blurred-focus hairline's leading edge; the current mark (::after)
+     is drawn above it. */
+  .table__data[aria-selected='true']::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--table-scroll-inline, 0px);
+    inline-size: var(--size-stroke-focus);
+    background: var(--text-secondary);
+    pointer-events: none;
+    z-index: 1;
+  }
   .table:focus-visible,
   .table__data:focus-visible {
     box-shadow: inset 0 0 0 var(--size-stroke-focus) var(--text-primary);
+  }
+  /* Immediately inside the DOM-focus ring, so the ring never hides it. */
+  .table__data:focus-visible[aria-selected='true']::before {
+    inset-inline-start: calc(var(--table-scroll-inline, 0px) + var(--size-stroke-focus));
+  }
+  @media (forced-colors: active) {
+    /* INTERIM (khaotik-ui#208, K 2026-12-14): the bar in the system Highlight; the row stays forced. */
+    .table__data[aria-selected='true']::before {
+      background: Highlight;
+    }
+    /* Forced colours drops box-shadow, so the focus marks are system-colour outlines, same insets. */
+    .table__data--focus {
+      outline: var(--size-stroke-hairline) solid CanvasText;
+      outline-offset: calc(-1 * var(--size-stroke-hairline));
+    }
+    .table:focus-visible,
+    .table__data:focus-visible {
+      outline: var(--size-stroke-focus) solid CanvasText;
+      outline-offset: calc(-1 * var(--size-stroke-focus));
+    }
   }
   .table__group {
     grid-template-columns: 1fr;

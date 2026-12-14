@@ -247,6 +247,8 @@ const LAYERING = {
   // D108, #115: the host's dialogs paint above every shell layer. Moved from
   // shell.test.js, 'isolates the shell, once'.
   Shell: { root: '.ui-shell' },
+  // #208: the selection bar and the current mark sit at z-index 1 inside each row.
+  DataTable: { root: '.table' },
 
   ConfirmDialog: { overlay: true },
   Menu: { overlay: true },

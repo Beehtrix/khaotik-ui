@@ -49,14 +49,40 @@
   .ui-voice-row:hover {
     background: var(--surface-raised);
   }
-  /* Selection is neutral; gold is never the selection. */
+  /* Selection is neutral; gold is never the selection.
+     INTERIM (khaotik-ui#208, K 2026-12-14): the gap-12 stand-in is about 1.1:1 against
+     its ground and equals the hover fill, so a selected row also carries a leading bar
+     in --text-secondary. When Andrew sets surface-selected (harvest gap 12), he decides
+     whether the bar stays. */
   .ui-voice-row--selected,
   .ui-voice-row--selected:hover {
     background: var(--surface-selected, var(--surface-raised));
+    /* Paint only, full height, following the row's corners. */
+    box-shadow: inset var(--size-stroke-focus) 0 0 0 var(--text-secondary);
+  }
+  .ui-voice-row--selected:dir(rtl) {
+    box-shadow: inset calc(-1 * var(--size-stroke-focus)) 0 0 0 var(--text-secondary);
   }
   .ui-voice-row:focus-visible {
     outline: var(--size-stroke-hairline, 1px) solid var(--border-focus, var(--text-secondary));
     outline-offset: -1px;
+  }
+  @media (forced-colors: active) {
+    /* INTERIM (khaotik-ui#208, K 2026-12-14): the bar in the system Highlight; the row stays forced. */
+    .ui-voice-row--selected {
+      position: relative;
+    }
+    .ui-voice-row--selected::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: var(--size-stroke-focus);
+      border-start-start-radius: inherit;
+      border-end-start-radius: inherit;
+      background: Highlight;
+      pointer-events: none;
+    }
   }
   .ui-voice-row__name {
     overflow: hidden;

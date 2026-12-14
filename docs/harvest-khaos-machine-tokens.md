@@ -168,6 +168,12 @@ catalog consumes it directly.
     **which one, if either, is Andrew's call.** Meanwhile the kit uses the
     existing `--surface-raised` for a selected row. Recorded 2026-10-09.
 
+    Since 2026-12-14 (khaotik-ui#208, K: "Interim mark, then Andrew"), a
+    selected row in `DataTable` and `VoiceRow` also carries a 2px leading bar in
+    `--text-secondary`, because that stand-in measures about 1.1:1 against the
+    surface. No value was minted. When `surface-selected` is set, whether the bar
+    stays is Andrew's call.
+
 13. **No alternate-row surface.** Proposed `surface-row-alt`, semantic and
     mode-aware, for optional zebra striping at 24px. **Whether tables stripe at
     all is Andrew's call.** Meanwhile the kit does not stripe. Recorded
