@@ -182,6 +182,9 @@ const probe = [
   'export const _resumePlay = (): Promise<void> => _playbackOwner.play("take", undefined, { label: "Take 3", noun: "take", startMs: 1500 })',
   'export const _resumeSequence = (): Promise<void> => _playbackOwner.playSequence(_lines, { ..._sequenceOptions, startMs: 1500 })',
   'export const _seek = (): boolean => _playbackOwner.seek(3000)',
+  // #202: AudioPlayback resumes a swapped src, reports its time and media errors, and seeks.
+  'export const _audioResume: ComponentProps<typeof kit.AudioPlayback> = { src: "https://example.invalid/a.m4a?v=2", label: "Shared read", resumeAt: 12.5, ontime: seconds => { void seconds.toFixed(1) }, onmediaerror: kind => { const known: "network" | "source" | "decode" | "blocked" | "unknown" = kind; void known } }',
+  'export const _audioSeek: ReturnType<typeof kit.AudioPlayback>["seek"] = (seconds: number): boolean => seconds >= 0',
   `import { estimateLabels, priceFigure, ESTIMATE_CAPTION } from '${PKG}/components/svelte/lib/estimate.js'`,
   'export const _estimate: { approx: string; about: string; words: string } | null = estimateLabels("0.000594")',
   'export const _estimateFigure: string | null = priceFigure(null)',

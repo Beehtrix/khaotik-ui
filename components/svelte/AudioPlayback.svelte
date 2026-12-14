@@ -2,47 +2,127 @@
   // A single audio clip's transport: play/pause, a seekable scrubber, and a
   // current/total readout — what a voice panel needs once it has generated audio
   // it must scrub, rewind, and re-audition in place. Native <audio> works in the Tauri webview and the browser.
+  import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Waveform from './Waveform.svelte'
+  import { applyOffset, checkOffset } from './lib/media-offset.js'
 
   /**
    * @typedef {Object} Props
-   * @property {string} [src] Audio source URL — an http(s) URL or a blob/object URL from `URL.createObjectURL`.
+   * @property {string} [src] Audio source URL — an http(s) URL or a blob/object URL from `URL.createObjectURL`. A swap is a change of value: passing the same string again does nothing, so a refreshed URL must differ (a presigned refresh does). `''` releases the clip.
    * @property {string} [label] The clip's name, used for the accessible transport names. Defaults to "Audio playback".
    * @property {{version: number, channels: number, sample_rate: number, samples_per_pixel: number, bits: number, length: number, data: number[]} | null} [peaks] The clip's waveform peaks, audiowaveform JSON v2 as khaosd serves them. Given, a Waveform draws behind the scrubber; the scrubber stays the control. Absent, nothing changes.
    * @property {string} [peaksError] khaosd's message for a failed peaks read, **verbatim**. The clip still plays: the transport is untouched, and the message stands where the waveform would be, as a status. No control is added. Blank or whitespace-only means none.
+   * @property {number} [resumeAt] Seconds to resume the next `src` at: read once, when `src` changes, and applied once the clip's metadata has loaded. A clip that was playing (or was stopped by a media error while playing) plays on from there; a paused one is placed there. At or past the clip's end is a natural end. Changing it alone does nothing. Throws `RangeError` unless finite and non-negative.
+   * @property {(seconds: number) => void} [ontime] The clip's position in seconds, from its `timeupdate` and `seeked` events only; while a resume is pending, that resume's offset. Never called by `seek()`.
+   * @property {(kind: 'network' | 'source' | 'decode' | 'blocked' | 'unknown') => void} [onmediaerror] The current clip failed: `network`, `decode` and `source` from the element's `MediaError` code (`source` is an unsupported or unreachable source, a 403 on load included; the element cannot tell them apart), `blocked` when the browser refused a resume's playback, `unknown` otherwise. Called after the transport shows the failure.
    */
 
   /** @type {Props} */
-  let { src = '', label = 'Audio playback', peaks = null, peaksError = '' } = $props()
+  let { src = '', label = 'Audio playback', peaks = null, peaksError = '', resumeAt = undefined, ontime = undefined, onmediaerror = undefined } = $props()
 
-  let audio = null
   let playing = $state(false)
   let currentTime = $state(0)
   let duration = $state(0)
   let loading = $state(false)
   let error = $state(false)
 
+  // One element per instance (#202), made on the first non-empty `src`. `token` counts every
+  // `src` change and the destroy: each listener, play() settlement and the metadata step of an
+  // older clip finds it moved on and does nothing, so stale work never lands on the clip after it.
+  /** @type {HTMLAudioElement | null} */
+  let audio = null
+  let token = 0
+  /** The current clip's listeners; null while there is no clip. */
+  let listening = null
+  /** Seconds a resume or an early seek waits to apply at `loadedmetadata`, or null. */
+  let pending = null
+  /** The clip stopped on a failure while it was playing: a swap with `resumeAt` plays on. */
+  let failedWhilePlaying = false
+  /** The `src` the element holds. The effect can rerun with the same string (a parent's
+   *  getter re-evaluated); the same string is not a swap. */
+  let loaded = ''
+
+  const MEDIA_ERRORS = { 2: 'network', 3: 'decode', 4: 'source' }
+
   $effect(() => {
     const url = src
-    playing = false
-    currentTime = 0
+    untrack(() => load(url))
+  })
+
+  $effect(() => () => {
+    token++
+    release()
+  })
+
+  /** Abort the clip's listeners; with `empty`, also stop the element and drop its source. */
+  function release(empty = true) {
+    listening?.abort()
+    listening = null
+    pending = null
+    if (empty && audio) {
+      // Pause, remove, load: emptying `src` instead fires `error` (WebKit), and removing the
+      // attribute alone leaves the old resource loaded.
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+  }
+
+  /** @param {string} url */
+  function load(url) {
+    if (url === loaded) return
+    const at = url ? resumeAt : undefined
+    if (at !== undefined && at !== null) checkOffset(at, 'resumeAt')
+    const resume = (playing || failedWhilePlaying) && at !== undefined && at !== null
+    const t = ++token
+    loaded = url
+    failedWhilePlaying = false
     duration = 0
     loading = false
     error = false
-    if (!url) return
+    if (!url) {
+      release()
+      playing = false
+      currentTime = 0
+      return
+    }
+    release(false)
+    if (!audio) {
+      audio = new Audio()
+      audio.preload = 'metadata'
+    }
+    listen(audio, t)
+    audio.src = url
+    if (at === undefined || at === null) {
+      playing = false
+      currentTime = 0
+      return
+    }
+    pending = at
+    currentTime = at
+    // Held at the resume intent, so the button does not flip to Play mid-resume.
+    playing = resume
+    if (resume) settle(audio.play(), t, true)
+  }
 
-    const el = new Audio(url)
-    el.preload = 'metadata'
-    // Every listener is removed before the element is emptied below. Emptying `src`
-    // makes the old element fire `error`, and it fires AFTER the next clip's effect has
-    // reset the state, so a live listener marked the new clip broken: every clip after
-    // the first played nothing (measured in khaos-app's Voice Manager, 2026-09-30).
-    const listening = new AbortController()
-    const on = (type, handler) => el.addEventListener(type, handler, { signal: listening.signal })
-    on('loadedmetadata', () => (duration = el.duration))
+  /** @param {HTMLAudioElement} el @param {number} t */
+  function listen(el, t) {
+    listening = new AbortController()
+    const signal = listening.signal
+    const on = (type, handler) => el.addEventListener(type, () => { if (t === token) handler() }, { signal })
+    // The metadata step applies the offset pending now: a seek may have replaced it, or
+    // landed already and left nothing (#202, K1, G1).
+    on('loadedmetadata', () => {
+      duration = el.duration
+      if (pending === null) return
+      const offset = pending
+      pending = null
+      if (applyOffset(el, offset) === 'end') end()
+    })
     on('durationchange', () => (duration = el.duration))
-    on('timeupdate', () => (currentTime = el.currentTime))
+    on('timeupdate', report)
+    on('seeked', report)
     on('play', () => (playing = true))
     on('pause', () => (playing = false))
     on('ended', () => {
@@ -52,34 +132,89 @@
     on('waiting', () => (loading = true))
     on('canplay', () => (loading = false))
     on('error', () => {
-      error = true
-      loading = false
-      playing = false
+      if (error) return
+      fail()
+      onmediaerror?.(MEDIA_ERRORS[el.error?.code] ?? 'unknown')
     })
-    audio = el
+  }
 
-    return () => {
-      listening.abort()
-      el.pause()
-      el.src = ''
-      audio = null
-    }
-  })
+  /** The position the transport shows and reports: a pending offset wins over the element's 0. */
+  function report() {
+    const seconds = pending ?? audio.currentTime
+    currentTime = seconds
+    ontime?.(seconds)
+  }
+
+  /** The error state. Clears the pending offset: a failed clip never reaches it. One failure
+   *  is one report: the error event and a rejected play() each skip a clip already failed. */
+  function fail() {
+    failedWhilePlaying = playing
+    pending = null
+    error = true
+    loading = false
+    playing = false
+  }
+
+  /** A natural end reached by an offset: paused and rewound, so nothing is left playing. */
+  function end() {
+    audio.pause()
+    audio.currentTime = 0
+    playing = false
+    currentTime = 0
+  }
+
+  /**
+   * Settle a play() promise. A stale clip's, or an AbortError (a swap or pause interrupted
+   * it), changes nothing. A refusal is not a broken clip: Play stays enabled, and only a
+   * resume reports it. Anything else is the error state.
+   * @param {Promise<void> | undefined} promise @param {number} t @param {boolean} resume
+   */
+  function settle(promise, t, resume) {
+    promise?.catch((reason) => {
+      // `error`: the element's own error event reported this failure already (Chrome
+      // rejects the pending play() as well).
+      if (t !== token || error || reason?.name === 'AbortError') return
+      if (reason?.name === 'NotAllowedError') {
+        playing = false
+        if (resume) onmediaerror?.('blocked')
+        return
+      }
+      fail()
+      onmediaerror?.('unknown')
+    })
+  }
 
   function toggle() {
     if (!audio) return
-    if (audio.paused) {
-      const p = audio.play()
-      if (p) p.catch(() => (error = true))
-    } else {
-      audio.pause()
-    }
+    if (audio.paused) settle(audio.play(), token, false)
+    else audio.pause()
   }
 
-  function seek(event) {
-    const t = Number(event.currentTarget.value)
-    currentTime = t
-    if (audio) audio.currentTime = t
+  /**
+   * Move the clip to `seconds`. Before metadata, it is applied once metadata loads (latest
+   * wins); at or past the end, the clip ends, paused and rewound. Calls no host code.
+   * Returns false, touching nothing, with no clip or after an error.
+   * @param {number} seconds
+   * @returns {boolean}
+   */
+  export function seek(seconds) {
+    checkOffset(seconds, 'seek')
+    if (!listening || error) return false
+    const placed = applyOffset(audio, seconds)
+    if (placed === 'pending') {
+      pending = seconds
+      currentTime = seconds
+      return true
+    }
+    pending = null
+    if (placed === 'end') end()
+    else currentTime = audio.currentTime
+    return true
+  }
+
+  /** @param {Event & { currentTarget: HTMLInputElement }} event */
+  function scrub(event) {
+    seek(Number(event.currentTarget.value))
   }
 
   /** @param {number} s Seconds. Returns `m:ss`, or a dash when unknown. */
@@ -117,7 +252,7 @@
       max={duration || 0}
       step="0.01"
       value={currentTime}
-      oninput={seek}
+      oninput={scrub}
       aria-label={`Seek ${label}`}
       disabled={disabled || duration === 0}
     />

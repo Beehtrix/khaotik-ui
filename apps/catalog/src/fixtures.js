@@ -2923,6 +2923,9 @@ export const fixtures = [
       // audio is the live voice sample, so the transport genuinely plays.
       { label: 'Peaks failed', props: { src: premiumVoice?.sampleURL ?? '', label: premiumVoice?.name ?? 'Voice sample', peaksError: peaksFailure } },
       { label: 'Empty', props: { src: '' } },
+      // #202: a bundled sample (public/samples/), placed at 2 s before it is played, as a
+      // host resuming a read does; illustrative.
+      { label: 'Resume at 2 s (illustrative clip)', props: { src: 'samples/female.m4a', label: 'Sample read', resumeAt: 2 } },
     ],
   },
   {
