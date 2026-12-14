@@ -18,6 +18,81 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.225.0] — Unreleased
+
+### Added
+
+The Cast legibility names below are provisional and opt-in. `docs/using-the-library.md`, "Cast legibility
+(provisional)", describes them.
+
+- `DataTable` takes `truncate={false}` (#219), a mode that never cuts text. Cells, headers and subtitles wrap at
+  spaces and after a hyphen before a letter, never inside a word, and rows grow to fit. A `Column` with
+  `fit: 'content'` or `fit: 'fill'` is measured from its text with a canvas, floored at its widest word over
+  `measureRows` (default: `rows` plus `pinned`). Pass the whole unfiltered set as `measureRows` so filtering never
+  moves a column. `fitInset` adds px for a cell that draws more than its text. Floors re-measure when the columns or
+  the measured rows change, and never on scroll, sort, filter, selection, focus or `current`. The fonts are read once,
+  so a host that loads a web font must load it before mounting the table; re-measuring after a late font load is
+  deferred (#215). Letter-spacing is assumed to be 0. Without a canvas (SSR) the declared widths stand. Without
+  `truncate={false}` the table keeps its ellipsis.
+- A `Column` with `labelHidden` (#220) draws no header text and keeps its `label` as visually hidden text, so a glyph
+  column is still named. A sortable one names its sort button the same way.
+- `DataTable` `pinnedPlacement="body"` (#221) places the pinned rows under the column header, inside the body, where
+  they scroll with the rows. They render in every state (no rows, reading, failed) before the status. They are not
+  virtualized, so pass only a few. The default, `above`, is unchanged.
+- `PlayToggle` takes `wrapLabel` (#222): the label wraps at word boundaries and is never ellipsized, the glyph and
+  label align to the start, and the button grows with its cell. Without it the label is one ellipsized line, as
+  before.
+- `FacetMenu` takes `summary` (#223) and `note` (#224). `summary="count"` lists up to two chosen values and then says
+  "3 chosen", while the accessible name keeps them all ("Tone: 3 chosen: Bright, Firm, Warm"); the default, `list`,
+  joins them all. `note` shows host copy at the top of the open menu, outside `role="menu"`, as the menu's
+  description.
+- `VoiceBrowser` takes `fields` (#224): the host's trait fields as `VoiceField` accessors, never Engine field names,
+  in order. Each draws a column, a facet and a search term unless its `column`, `facet` or `search` is false, and its
+  `note` goes to its facet menu. A field with a zero or omitted `priority` never drops and is always drawn (Tone); any
+  other draws a column or facet only with two or more distinct values, and the highest `priority` drops first, with
+  Used in this story at 1. With `fields`, search covers the name, the description and each searchable field. Without
+  `fields`, the five built-in fields (Tone, Gender, Age, Accent, Language) apply.
+- `VoiceProfile`, a new export (#225), describes one voice in full: a line for every declared trait the voice has, in
+  field order, with `source` as a " · {source}" suffix, then the host's `note`, the description verbatim and the
+  host's `footer`. A trait the voice lacks gets no line, never "Unknown". `label` names the region; the kit has no
+  default copy. It takes a tab stop only while its text overflows `--voice-profile-max`. With no `voice` it draws
+  nothing.
+- Atlas's `createLayouts(atlas, meter)` takes an optional diagnostic `meter` (#207). When given, every placing call
+  adds its spiral searches, their attempts and its spilled nodes to it. It never changes the output.
+
+### Changed
+
+- **Behaviour change:** `CastTable` renders without truncation (#222). It uses `truncate={false}` and
+  `pinnedPlacement="body"`: role and voice names wrap instead of ellipsizing, columns floor at their widest word, and
+  Scenes then Lines drop when the pane is narrow. The Narrator is now the first row under the column header and
+  scrolls with the rows; before, it was pinned above the header behind a hairline. The voice cell's `PlayToggle` uses
+  `wrapLabel`.
+- **Behaviour change:** `VoiceBrowser` renders without truncation (#224). Its table uses `truncate={false}` with
+  floors measured over every voice, so a query or a facet never moves a column. Trait columns fit their content; Name
+  and Used in this story fill, floored at 120px (Used was a fixed 120px).
+- **Behaviour change:** `VoiceBrowser` applies the one-value rule to columns as it did to facets (#224). A trait
+  column other than Tone is drawn only when the catalog holds two or more distinct values; before, a trait with one
+  value drew a column.
+- **Behaviour change:** `VoiceBrowser`'s "Current" column header now reads "Current voice" (#224). It and the Play
+  header are now visually hidden text (`labelHidden`), so both glyph columns stay named but draw no header text.
+- **Behaviour change:** `VoiceBrowser`'s facet menus use `summary="count"` (#223). With three or more values chosen,
+  the trigger reads, for example, "Tone: 3 chosen", and the accessible name still lists every value.
+- **Behaviour change:** the `FacetMenu` trigger now wraps at word boundaries (#223) and is held to its container's
+  width, rather than overflowing a narrow filter row.
+- `VoiceBrowser`'s `facets` and `onfilter` are keyed by field key (#224); their declared key type widens from the five
+  built-in names to `string`.
+
+### Fixed
+
+- Atlas's Places and Characters lenses no longer throw "Could not position" on stories with about 40 or more nodes
+  (#207, fixes #195), and variant A's free map no longer throws "Could not place". Each placing owner still searches
+  a capped spiral for each node. At its first failed search, it lays out a fixed grid beyond every node already
+  placed, and each later node takes the grid's next slot without searching. The canvas grows to fit the grid; with
+  nothing spilled, the free map is 2400 by 1700, as before. The tests compare each layout against a frozen copy of the
+  previous layout code in the same run.
+- `VoiceBrowser` search never matches ids or URLs (`id`, `providerId`, `sampleURL`) (#223, fixes #185), so "http" no
+  longer matches every voice with a sample.
+
 ## [0.224.0] — Unreleased
 
 ### Added
