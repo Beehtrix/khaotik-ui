@@ -18,6 +18,45 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.224.0] — Unreleased
+
+### Added
+
+- `TextAreaField` takes an optional `limit` (#190): a live soft character count
+  ("31 / 300") under the textarea, read through `aria-describedby` after the hint
+  and error. It counts code points, not UTF-16 units, so a single-code-point emoji
+  counts once, and it follows the text as typed before the host echoes `value`. Past the limit the
+  count turns to danger text; input is never blocked and the field is not marked
+  invalid. What over the limit means, and its wording, is the host's, in `hint`.
+- `StatusBar`'s `StatusJob` takes an optional `cancelLabel` (#193), which replaces
+  "Cancel" in the job's cancel button text and in its accessible name
+  ("{cancelLabel} {job label}"), for a stop that is not immediate, such as "Stop
+  after these lines". Unset or empty, the button reads "Cancel" as before, and it
+  still appears only when the host passes `cancel`. `Shell`'s declarations carry
+  the new field.
+- `OutcomeBanner` takes an optional `actions` snippet (#194): the host's next step,
+  such as Resume or Try again, as its own kit `Button`s, rendered under the message
+  inside the banner. The tone stays `success` or `error`. Without `actions` the
+  banner renders as before.
+- A public deep entry, `components/svelte/lib/estimate.js` (#191), with its own
+  declarations and an explicit `exports` entry, for showing an Engine price
+  estimate. `priceFigure(decimal)` formats Engine's decimal string, rounded half up
+  from its own digits with no float, at max(2, the decimals two significant figures
+  need) places: "12.345" gives "12.35", "996" gives "996.00", "0.000594" gives
+  "0.00059". A positive figure never reads as zero. It returns null for anything
+  but a non-negative plain decimal string. `estimateLabels(usd)` returns the
+  `approx` ("≈$0.00059"), `about` ("About $0.00059") and `words` ("estimated 0.00059
+  dollars") forms, or null when there is no figure. `ESTIMATE_CAPTION` is the
+  caption that goes with an estimate: "Estimate. Engine charges what the recording
+  uses."
+
+### Changed
+
+- **Behaviour change:** `TextAreaField` without `onsubmit` no longer prevents
+  Cmd+Enter (Ctrl+Enter off Apple) (#190). The keystroke now reaches the page, so
+  a host shortcut or form handler on that chord receives it. With `onsubmit`,
+  Cmd+Enter still calls it and is prevented, as before.
+
 ## [0.223.0] — Unreleased
 
 ### Added
