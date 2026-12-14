@@ -18,6 +18,54 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.228.0] — Unreleased
+
+### Added
+
+- `DataTable` and `VoiceRow` mark a selected row with a leading bar (#208). The mark is **INTERIM**, pending Andrew's
+  design: the gap-12 stand-in fill, `--surface-raised`, measures about 1.1:1 against its surface, so a selected row
+  also carries a 2px bar in `--text-secondary` on its inline-start edge. No value is minted. When Andrew sets
+  `surface-selected` (harvest gap 12), he decides whether the bar stays; every interim rule is tagged
+  `INTERIM (khaotik-ui#208`. `DataTable` draws the bar on every row with `aria-selected="true"`, in single-select and
+  multi-select, pinned and body rows alike. It sits inside the DOM-focus ring, follows the body's sideways scroll so it
+  stays at the visible leading edge, and joins across abutting selected rows. `VoiceRow` draws it on selected rows
+  only, never on hover. The bar is paint only and takes no pointer events.
+- Forced colours (#208). The bar is drawn in the system `Highlight`, and the selected row stays under the browser's
+  forced colours: nothing is opted out or repainted, so host content in a selected row reads exactly as in an
+  unselected one. Forced colours drops box-shadow, so `DataTable`'s focus marks become `CanvasText` outlines at the
+  same insets, the DOM-focus ring 2px and the blurred-focus hairline 1px.
+- In `DataTable` the bar paints above first-cell content (#208). Each row and each of its cells is its own stacking
+  context, and the bar and the current mark sit at `z-index` 1 inside the row: above anything a cell holds, such as an
+  opaque host button or `VoiceBrowser`'s Play column, and never above anything outside the row. A click on the leading
+  edge still reaches the control.
+- `AudioPlayback` resumes a swapped `src`, reports its time and media errors, and seeks (#202, #210 slice B).
+  `resumeAt` (seconds) is read once, when `src` changes, and applied once the clip's metadata has loaded: a clip that
+  was playing, or that a media error stopped while playing, plays on from there, and a paused one is placed there. At
+  or past the clip's end is a natural end, paused and rewound. Changing `resumeAt` alone does nothing.
+  `ontime(seconds)` reports the position from `timeupdate` and `seeked` only, and the pending offset while a resume or
+  an early seek waits; `seek()` never calls it. `onmediaerror(kind)` reports `network`, `decode` or `source` from the
+  element's `MediaError` code (`source` includes a 403 on load), `blocked` for a refused resume, and `unknown`
+  otherwise, after the transport shows the failure. The exported `seek(seconds)` returns `false`, touching nothing,
+  with no clip or after an error, and `true` otherwise; before metadata it replaces the pending offset, and at or past
+  the end it ends the clip. An invalid `seek` value, or an invalid `resumeAt` when `src` changes (negative, `NaN`,
+  infinite, or another non-number; `null` `resumeAt` means none), throws `RangeError`. One failure gives exactly one
+  `onmediaerror`, although Chrome both fires `error` and rejects the pending `play()` on a failed source.
+- `AudioPlayback` keeps one audio element per instance and swaps its `src` (#202). Work left over from an older clip
+  does nothing to the current one. The same `src` string is not a swap, so a refreshed URL must differ; `''` releases
+  the clip.
+- The catalog adds AudioPlayback "Resume at 2 s (illustrative clip)" (#202).
+
+### Changed
+
+- **Behaviour change:** `DataTable`'s root `.table` now isolates (#208, #116), so the table stacks as one box at z 0
+  in the host's context, and it has a root entry in the #116 layering registry. Host content that is positioned at
+  `z: auto` or `0`, earlier in the DOM than the table, and overlapping the table's header area now loses hit-tests to
+  the table. No known host places content that way; whether Alpine does is unverified.
+- **Behaviour change:** the `AudioPlayback` scrubber goes through `seek` (#202), so dragging it to its end now ends the
+  clip, paused and rewound to 0.
+- **Behaviour change:** a `NotAllowedError` from `AudioPlayback`'s Play no longer sets the error state (#202); Play
+  stays enabled. An `AbortError` is not a failure either.
+
 ## [0.227.0] — Unreleased
 
 ### Added
