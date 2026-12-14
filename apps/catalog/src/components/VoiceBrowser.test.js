@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/svelte'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
 import VoiceBrowser from '@khaos-machine/khaotik-ui/components/svelte/VoiceBrowser.svelte'
 import * as table from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js'
 import * as voiceFields from '@khaos-machine/khaotik-ui/components/svelte/lib/voice-fields.js'
@@ -234,6 +235,103 @@ describe('VoiceBrowser host-declared fields (Cast legibility K6)', () => {
     expect(vi.mocked(table.textTracks).mock.calls.length).toBe(calls)
     expect(grid.style.getPropertyValue('--table-cols')).toBe(tracks)
     expect(vi.mocked(table.textTracks).mock.calls.at(-1)[1]).toBe(traitVoices)
+  })
+})
+
+// #228: grouped accents. The captured Gemini voices with DIAGNOSTIC accents and language
+// codes laid over them (D62/D74): 16 labelled accents, each served under one language code.
+// Spanish voices come first in catalog order, so a sort by name is visible; fr-FR has no
+// group, so its accents sit under the ungrouped heading, after "Spanish".
+const LANGUAGE_NAMES = { 'en-US': 'English', 'es-419': 'Spanish' }
+const accentLabel = (k) => `Label accent ${String(k + 1).padStart(2, '0')}`
+const accentLanguage = (k) => (k < 6 ? 'es-419' : k < 12 ? 'en-US' : 'fr-FR')
+const accentVoices = gemini.slice(0, 16).map((voice, k) => ({ ...voice, accent: accentLabel(k), language: accentLanguage(k) }))
+const accentField = { key: 'accent', label: 'Accent', priority: 4, value: (v) => v.accent, group: (v) => LANGUAGE_NAMES[v.language] }
+const languageField = { key: 'language', label: 'Language', priority: 5, value: (v) => v.language }
+const accentLabels = (from, to) => Array.from({ length: to - from }, (_, i) => accentLabel(from + i))
+
+describe('VoiceBrowser grouped facets (#228)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(2000)
+    const ctx = { font: '', measureText: (/** @type {string} */ text) => ({ width: [...text].length * 7 }) }
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => /** @type {any} */ (ctx))
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  const frames2 = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  const openFacet = async (name) => {
+    await fireEvent.click(screen.getByRole('button', { name }))
+    await frames2()
+  }
+  const groupNames = () => within(screen.getByRole('listbox')).queryAllByRole('group').map((group) => document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent?.trim())
+  const valueNames = () => within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent?.trim()).filter((name) => !['Any', 'Clear'].includes(name ?? ''))
+
+  it('1. groups come from the accessor, sorted by name, the ungrouped last; a field with no group is flat', async () => {
+    render(VoiceBrowser, { props: { voices: accentVoices, fields: [accentField, languageField] } })
+    await openFacet('Accent: Any')
+    expect(groupNames()).toEqual(['English', 'Spanish', 'Other'])
+    const groups = within(screen.getByRole('listbox')).getAllByRole('group')
+    expect(groups.map((group) => within(group).getAllByRole('option').map((o) => o.textContent?.trim()))).toEqual([accentLabels(6, 12), accentLabels(0, 6), accentLabels(12, 16)])
+    await fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+    await frames2()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Language: Any' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).queryAllByRole('group')).toEqual([])
+    const facets = voiceFields.voiceFacets([accentField, languageField], accentVoices)
+    expect(facets.find(({ field }) => field.key === 'language')).not.toHaveProperty('groups')
+  })
+
+  it('2. a value takes the group of its first voice in catalog order, even a blank one (Minor 5)', () => {
+    const voices = [
+      { id: '1', name: 'One', accent: 'Shared', language: 'es-419' },
+      { id: '2', name: 'Two', accent: 'Shared', language: 'en-US' },
+      { id: '3', name: 'Three', accent: 'Blank first', language: '' },
+      { id: '4', name: 'Four', accent: 'Blank first', language: 'es-419' },
+      { id: '5', name: 'Five', accent: 'Plain', language: 'en-US' },
+    ]
+    const [facet] = voiceFields.voiceFacets([accentField], voices)
+    expect(facet.values).toEqual(['Blank first', 'Plain', 'Shared'])
+    expect(facet.groups).toEqual([
+      { label: 'English', options: ['Plain'] },
+      { label: 'Spanish', options: ['Shared'] },
+      { label: 'Other', options: ['Blank first'] },
+    ])
+    const [named] = voiceFields.voiceFacets([{ ...accentField, ungrouped: 'Unlisted' }], voices)
+    expect(named.groups?.at(-1)).toEqual({ label: 'Unlisted', options: ['Blank first'] })
+  })
+
+  it('3. a facet\'s options stay the whole catalog while another facet narrows it', async () => {
+    render(VoiceBrowser, { props: { voices: accentVoices, fields: [accentField, languageField], facets: { language: ['es-419'] } } })
+    expect(screen.getByText('6 of 16')).toBeInTheDocument()
+    await openFacet('Accent: Any')
+    expect(valueNames()).toEqual([...accentLabels(6, 12), ...accentLabels(0, 6), ...accentLabels(12, 16)])
+  })
+
+  it('4. a field\'s filterLabel, noMatch and matchCount reach its FacetMenu', async () => {
+    const user = userEvent.setup()
+    const copy = { ...accentField, filterLabel: 'Filter accents', noMatch: 'No accents match.', matchCount: (n) => `${n} accents` }
+    render(VoiceBrowser, { props: { voices: accentVoices, fields: [copy] } })
+    await openFacet('Accent: Any')
+    const field = screen.getByRole('combobox', { name: 'Filter accents' })
+    expect(field).toHaveFocus()
+    await user.keyboard('zzz')
+    expect(screen.getByRole('option', { name: 'No accents match.' })).toHaveAttribute('aria-disabled', 'true')
+    await new Promise((resolve) => setTimeout(resolve, 550))
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('No accents match.')
+    await user.clear(field)
+    await user.keyboard('label')
+    await new Promise((resolve) => setTimeout(resolve, 550))
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('16 accents')
+  })
+
+  it('5. a field with a group accessor but no nonblank group gets no groups, and its facet is flat', async () => {
+    const blank = { ...accentField, group: () => '  ' }
+    const [facet] = voiceFields.voiceFacets([blank], accentVoices)
+    expect(facet).not.toHaveProperty('groups')
+    render(VoiceBrowser, { props: { voices: accentVoices, fields: [blank] } })
+    await openFacet('Accent: Any')
+    expect(within(screen.getByRole('listbox')).queryAllByRole('group')).toEqual([])
+    expect(valueNames()).toEqual(accentLabels(0, 16))
   })
 })
 

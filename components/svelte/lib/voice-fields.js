@@ -4,6 +4,7 @@
 
 /** @typedef {import('./types.js').Voice} Voice */
 /** @typedef {import('./types.js').VoiceField} VoiceField */
+/** @typedef {import('./types.js').FacetGroup} FacetGroup */
 
 /**
  * Today's five fields, which apply when the host declares none.
@@ -43,14 +44,55 @@ export function fieldValues(field, voices) {
 const alwaysDrawn = (field) => (field.priority ?? 0) <= 0
 
 /**
+ * A field's values under headings (#228), or undefined when the field declares no `group`
+ * or no value has a nonblank one. A value takes the group of the first voice in catalog
+ * order that carries it, even when that group is blank. Groups sort by name; the
+ * ungrouped heading ("Other" unless the field names one) goes last. Values keep
+ * `values`' order inside their group, and each value sits in one group only.
+ * @param {VoiceField} field
+ * @param {readonly Voice[]} voices
+ * @param {readonly string[]} values The field's distinct values, as `fieldValues` gives them.
+ * @returns {FacetGroup[] | undefined}
+ */
+function facetGroups(field, voices, values) {
+  const group = field.group
+  if (!group) return undefined
+  /** @type {Map<string, string>} */
+  const first = new Map()
+  for (const voice of voices) {
+    const value = fieldText(field, voice)
+    if (value && !first.has(value)) first.set(value, String(group(voice) ?? '').trim())
+  }
+  if (![...first.values()].some(Boolean)) return undefined
+  /** @type {Map<string, string[]>} */
+  const byGroup = new Map()
+  for (const value of values) {
+    const label = first.get(value) ?? ''
+    byGroup.set(label, [...(byGroup.get(label) ?? []), value])
+  }
+  const named = [...byGroup.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b))
+  const groups = named.map((label) => ({ label, options: byGroup.get(label) ?? [] }))
+  const ungrouped = byGroup.get('')
+  return ungrouped ? [...groups, { label: field.ungrouped ?? 'Other', options: ungrouped }] : groups
+}
+
+/**
  * The facets a catalog offers, in field order: each field not opted out, with 2 or more
- * distinct values.
+ * distinct values. A field declaring `group` also gets `groups` when any value has a
+ * nonblank group (#228).
  * @param {readonly VoiceField[]} fields
  * @param {readonly Voice[]} voices
- * @returns {{ field: VoiceField, values: string[] }[]}
+ * @returns {{ field: VoiceField, values: string[], groups?: FacetGroup[] }[]}
  */
 export function voiceFacets(fields, voices) {
-  return fields.filter((field) => field.facet !== false).map((field) => ({ field, values: fieldValues(field, voices) })).filter(({ values }) => values.length >= 2)
+  return fields
+    .filter((field) => field.facet !== false)
+    .map((field) => {
+      const values = fieldValues(field, voices)
+      const groups = facetGroups(field, voices, values)
+      return groups ? { field, values, groups } : { field, values }
+    })
+    .filter(({ values }) => values.length >= 2)
 }
 
 /**

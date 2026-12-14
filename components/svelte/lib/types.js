@@ -150,6 +150,14 @@
  */
 
 /**
+ * Options under one heading, for a long FacetMenu (#228). The heading shows only in the
+ * filtered variant, above 12 options; a shorter menu lists the options flat, in group order.
+ * @typedef {Object} FacetGroup
+ * @property {string} label The heading, shown verbatim. '' renders the options with no heading.
+ * @property {readonly string[]} options The values under it, in the order they show. A value already under an earlier group is dropped here.
+ */
+
+/**
  * A voice trait the host declares (provisional, Cast legibility): an accessor, never an
  * Engine field name. The host owns every word: the label, the formatted value, the source
  * suffix and the facet note. The kit never infers a value or its provenance.
@@ -163,6 +171,11 @@
  * @property {boolean} [facet] False offers no facet. Default true; a facet needs 2 or more distinct values.
  * @property {boolean} [search] False keeps the field out of search. Default true.
  * @property {string} [note] Host copy shown at the top of this field's facet menu, outside the menu itself, as its description.
+ * @property {(voice: Voice & Record<string, any>) => string | null | undefined} [group] The heading this voice's value sits under in a long facet menu, such as Accent under its language's display name (#228). A value takes the group of the first voice in catalog order that carries it. Blank, null or absent puts it under `ungrouped`. Headings show above 12 options only.
+ * @property {string} [ungrouped] The heading for values with no group, placed after every named group. Default "Other".
+ * @property {string} [filterLabel] Passed to this field's FacetMenu: the filter field's name and placeholder, above 12 options.
+ * @property {string} [noMatch] Passed to this field's FacetMenu: the line, and the status, when the filter matches nothing.
+ * @property {(n: number) => string} [matchCount] Passed to this field's FacetMenu: the status for 1 or more matches.
  */
 
 /**

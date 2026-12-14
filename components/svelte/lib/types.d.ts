@@ -218,6 +218,20 @@ export type Voice = {
     sampleURL?: string;
 };
 /**
+ * Options under one heading, for a long FacetMenu (#228). The heading shows only in the
+ * filtered variant, above 12 options; a shorter menu lists the options flat, in group order.
+ */
+export type FacetGroup = {
+    /**
+     * The heading, shown verbatim. '' renders the options with no heading.
+     */
+    label: string;
+    /**
+     * The values under it, in the order they show. A value already under an earlier group is dropped here.
+     */
+    options: readonly string[];
+};
+/**
  * A voice trait the host declares (provisional, Cast legibility): an accessor, never an
  * Engine field name. The host owns every word: the label, the formatted value, the source
  * suffix and the facet note. The kit never infers a value or its provenance.
@@ -259,6 +273,26 @@ export type VoiceField = {
      * Host copy shown at the top of this field's facet menu, outside the menu itself, as its description.
      */
     note?: string;
+    /**
+     * The heading this voice's value sits under in a long facet menu, such as Accent under its language's display name (#228). A value takes the group of the first voice in catalog order that carries it. Blank, null or absent puts it under `ungrouped`. Headings show above 12 options only.
+     */
+    group?: (voice: Voice & Record<string, any>) => string | null | undefined;
+    /**
+     * The heading for values with no group, placed after every named group. Default "Other".
+     */
+    ungrouped?: string;
+    /**
+     * Passed to this field's FacetMenu: the filter field's name and placeholder, above 12 options.
+     */
+    filterLabel?: string;
+    /**
+     * Passed to this field's FacetMenu: the line, and the status, when the filter matches nothing.
+     */
+    noMatch?: string;
+    /**
+     * Passed to this field's FacetMenu: the status for 1 or more matches.
+     */
+    matchCount?: (n: number) => string;
 };
 /**
  * A character, as the lists render them. The counts are the real pipeline

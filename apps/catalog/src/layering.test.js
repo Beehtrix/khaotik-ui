@@ -316,17 +316,22 @@ describe('root: the rules other components aim at a root', () => {
   })
 })
 
-// The portal clauses, shared by PORTALLED_PARTS and the overlay tier: the source
-// imports the kit's BodyPortal (#154), its markup holds a bare <BodyPortal>…</BodyPortal>,
-// and every class a
-// z-index rule names renders only between those tags.
-const portalCheck = (source) => {
+// The portal tags: the source imports the kit's BodyPortal (#154), and its markup holds
+// a bare <BodyPortal>…</BodyPortal>. Returns the markup and the tags' offsets.
+const portalTags = (source) => {
   expect(source).toMatch(/import\s+BodyPortal\s+from\s*['"]\.\/(?:internal\/)?BodyPortal\.svelte['"]/)
   const markup = markupOf(source)
   const open = markup.indexOf('<BodyPortal>')
   const close = markup.indexOf('</BodyPortal>', open)
   expect(open, 'a bare <BodyPortal> open tag').toBeGreaterThan(-1)
   expect(close, 'a </BodyPortal> close tag').toBeGreaterThan(open)
+  return { markup, open, close }
+}
+
+// The portal clauses, shared by PORTALLED_PARTS and the overlay tier: the portal tags,
+// and every class a z-index rule names renders only between those tags.
+const portalCheck = (source) => {
+  const { markup, open, close } = portalTags(source)
   const zRules = allRules(styleOf(source)).filter((r) => declared(r.body, 'z-index').length > 0)
   expect(zRules.length).toBeGreaterThan(0)
   for (const rule of zRules) {
@@ -401,5 +406,17 @@ describe('partOf: the component renders inside an isolating parent', () => {
   it.each(ofKind('partOf'))('%s', (name, { partOf }) => {
     expect(sources[partOf]).toMatch(new RegExp(`from\\s+['"]\\./${name}\\.svelte['"]`))
     expect(LAYERING[partOf]).toHaveProperty('root')
+  })
+})
+
+// #228 (M5, PR-B): FacetMenu's filtered variant is its own part. It takes FacetMenu's
+// z-index through the shared `facet-menu__content` class, so it must declare none, and it
+// must render inside a bare <BodyPortal>. portalCheck requires a z-index rule, so only the
+// portal tags are checked here.
+describe('FacetMenu\'s filtered part', () => {
+  it('FacetMenu\'s filtered part renders inside a bare <BodyPortal> (#228)', () => {
+    const source = read('internal/FacetFilterList.svelte')
+    portalTags(source)
+    expect(zBearing(source), 'FacetFilterList declares a z-index').toBe(false)
   })
 })

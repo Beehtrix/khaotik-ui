@@ -79,7 +79,7 @@
   {@render header?.()}
   <div class="voice-browser__filters">
     <FilterField value={query} label="Search voices" placeholder="Search voices" oninput={(value) => onfilter?.({ query: value, facets })} />
-    {#each availableFacets as { field, values: options } (field.key)}<FacetMenu label={field.label} summary="count" note={field.note} {options} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
+    {#each availableFacets as { field, values: options, groups } (field.key)}<FacetMenu label={field.label} summary="count" note={field.note} {options} {groups} filterLabel={field.filterLabel} noMatch={field.noMatch} matchCount={field.matchCount} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
     <span class="voice-browser__count">{narrowed.length} of {voices.length}</span>
   </div>
   {#if noSamples}<p class="voice-browser__note">Engine has no voice samples yet, so voices can't be heard here.</p>{/if}
