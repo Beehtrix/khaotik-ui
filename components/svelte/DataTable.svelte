@@ -59,8 +59,8 @@
    * @property {string} [uiId] The `data-ui-id` prefix (audit §3.14).
    * @property {boolean} [multiselect] Turns on multi-selection (khaotik-ui#192): `selection` and `focused` replace `selected`, which is then ignored. Off, the table is single-select as before.
    * @property {ReadonlySet<string>} [selection] Multi-select: the selected ids, owned by the host. Drawn as the neutral selected fill with `aria-selected`; rows hidden by a filter stay selected.
-   * @property {(selection: Set<string>) => void} [onselection] Multi-select: asked with the whole next selection. Click selects a row alone, Shift extends from the anchor, ⌘-click (Ctrl off a Mac) toggles, a scene header selects its scene, ↑ ↓ PageUp PageDown Home End and type-ahead select the destination alone (with Shift they extend), and ⌘A selects every row passing the filters. Ranges and ⌘A run over the body rows only: pinned rows join by click, ⌘-click or a plain move, and a Shift move never enters them. There is no keyboard toggle for one row. A Shift range is the selection as it stood when the anchor was set (or after ⌘A or a host replacement) plus the shown rows from the anchor to the target; a range never removes a row hidden by the filters. Ids that leave `rows` are pruned once a read has loaded. The host may echo `selection` back late, as long as the echoes keep the order of the reports: each gesture builds on the table's latest report. A `selection` matching no unechoed report is the host's own replacement (an earlier report echoed after a later one included); one that only drops ids leaving `rows` in the same update is a prune. A host Select all equal to the current selection does not reset the range base the way ⌘A does.
-   * @property {string} [focused] Multi-select: the focused row's id, owned by the host. It takes the keyboard, Space and Return, and is drawn by the focus ring, or a quieter outline while the grid lacks DOM focus. The host may echo it back late, keeping the order of the reports: moves, type-ahead, Space, Return and the anchor's fallback start from the table's latest focus report, and a `focused` matching no unechoed report is the host's own move, which the table adopts.
+   * @property {(selection: Set<string>) => void} [onselection] Multi-select: asked with the whole next selection. Click selects a row alone, Shift extends from the anchor, ⌘-click (Ctrl off a Mac) toggles, a scene header selects its scene, ↑ ↓ PageUp PageDown Home End and type-ahead select the destination alone (with Shift they extend), and ⌘A selects every row passing the filters. Ranges and ⌘A run over the body rows only: pinned rows join by click, ⌘-click or a plain move, and a Shift move never enters them. There is no keyboard toggle for one row. A Shift range is the selection as it stood when the anchor was set (or after ⌘A or a host replacement) plus the shown rows from the anchor to the target; a range never removes a row hidden by the filters. Ids that leave `rows` are pruned once a read has loaded. The host may echo `selection` back late, as long as the echoes keep the order of the reports: each gesture builds on the table's latest report. A `selection` matching no unechoed report is the host's own replacement (an earlier report echoed after a later one included); one that only drops ids leaving `rows` in the same update is a prune. A host Select all equal to the current selection does not reset the range base the way ⌘A does. Reports the host folds into no change (a row toggled on, then off) leave the first queued, so a host `selection` equal to it before the next one is read as its echo, not adopted. Only the latest 32 unechoed reports are kept. The echo of an older one settles the oldest kept report with the same ids, if there is one, together with every report before it; only if no kept report has those ids is it the host's own replacement. Past the cap, the table may briefly follow stale echoes until the host catches up.
+   * @property {string} [focused] Multi-select: the focused row's id, owned by the host. It takes the keyboard, Space and Return, and is drawn by the focus ring, or a quieter outline while the grid lacks DOM focus. The host may echo it back late, keeping the order of the reports: moves, type-ahead, Space, Return and the anchor's fallback start from the table's latest focus report, and a `focused` matching no unechoed report is the host's own move, which the table adopts. Without an echo the moves still walk on from the latest focus report while the ring stays put. Reports the host folds into no change (A, then B, then back to A) leave B's queued, so a host move to B before its next `focused` is read as that echo, not adopted. Only the latest 32 unechoed reports are kept. The echo of an older one settles the oldest kept report with the same id, if there is one, together with every report before it; only if no kept report has that id is it the host's own move. Past the cap, the table may briefly follow stale echoes until the host catches up.
    * @property {(id: string) => void} [onfocuschange] Multi-select: asked with the row focus moves to, including off a row a filter hid (the next shown row in story order, else the last).
    * @property {(row: any) => boolean} [rowFilter] Hides the rows it rejects as `filter` does, while they stay in the collection, so a host's own filters keep their selection.
    */
@@ -284,8 +284,22 @@
   // (focus ring, roving tab stop) stay the host's, as the selection fill does.
   /** The focus every gesture starts from. */
   let workingFocus = $state('')
-  /** The focus reports the host has not echoed yet, oldest first. */
+  /** The focus reports the host has not echoed yet, oldest first, at most `UNECHOED_CAP`. */
   let unechoedFocus = /** @type {string[]} */ ([])
+  // Both unechoed queues keep at most the latest 32 reports, so a host that never echoes (the
+  // catalog fixture, a host that drops `focused`) cannot grow them without bound. 32 is an
+  // estimate, not a measurement, of a second of a held arrow key's autorepeat; nothing below
+  // depends on it. A host echoing in order with at most 32 reports outstanding never loses one.
+  // The echo of a report that dropped settles the oldest kept report with the same value, if there
+  // is one, together with every report before it; only if no kept report has that value is it
+  // taken as the host's own. Past the cap, the table may briefly follow stale echoes until the host
+  // catches up.
+  const UNECHOED_CAP = 32
+  /** Queues an unechoed report, dropping the oldest past the cap. @template T @param {T[]} queue @param {T} sent */
+  function enqueue(queue, sent) {
+    queue.push(sent)
+    if (queue.length > UNECHOED_CAP) queue.splice(0, queue.length - UNECHOED_CAP)
+  }
   /** The row gestures start from: the selection in single-select, the working focus in multi-select. */
   const fromId = $derived(multiselect ? workingFocus : selected)
   const fromItem = $derived(fromId === '' ? -1 : items.findIndex((item) => item.kind === 'row' && rowKey(item.row) === fromId))
@@ -363,7 +377,7 @@
     if (id === fromId) return
     if (!multiselect) return onselect?.(id)
     workingFocus = id
-    unechoedFocus.push(id)
+    enqueue(unechoedFocus, id)
     onfocuschange?.(id)
   }
 
@@ -377,7 +391,7 @@
   // the kit's latest report until the host has echoed every report, then the host's `selection`.
   /** The selection every gesture computes from. */
   let working = /** @type {ReadonlySet<string>} */ (new Set())
-  /** The reports the host has not echoed yet, oldest first. */
+  /** The reports the host has not echoed yet, oldest first, at most `UNECHOED_CAP`. */
   let unechoed = /** @type {Set<string>[]} */ ([])
   /** @param {ReadonlySet<string>} a @param {ReadonlySet<string>} b */
   const sameIds = (a, b) => a.size === b.size && [...a].every((id) => b.has(id))
@@ -386,7 +400,7 @@
   /** @param {Set<string>} next */
   function report(next) {
     working = next
-    unechoed.push(next)
+    enqueue(unechoed, next)
     onselection?.(next)
   }
   /** Sets the anchor, capturing the base as the selection after the gesture. @param {string} id @param {ReadonlySet<string>} after */

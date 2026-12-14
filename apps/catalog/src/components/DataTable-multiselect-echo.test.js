@@ -331,6 +331,89 @@ describe('focus under a host that echoes late', () => {
   })
 })
 
+// Both unechoed queues are bounded (khaotik-ui#233): past 32 reports the oldest drop, so a host
+// that never echoes, such as the catalog fixture, cannot grow them without bound. A host echoing in
+// order with at most 32 reports outstanding loses nothing. Each case sends one unique first report,
+// l1, then `extra` reports alternating l6 and l5, all unechoed, and then echoes l1 alone. While l1
+// is still queued its echo settles it and the gestures keep building on the latest report; once it
+// has dropped, no kept report is l1, so its echo is taken as the host's own.
+describe('the unechoed queues are bounded at 32', () => {
+  const CAP = 32
+  const key = (k, mods = {}) => fireEvent.keyDown(screen.getByRole('grid'), { key: k, ...mods })
+  const focusReports = (t) => t.queue.filter((n) => n.focused !== undefined).map((n) => n.focused)
+  /** Clicks l0 and settles it, then reports l1 and `extra` alternating l6/l5 reports, none echoed. */
+  async function unechoedRun(extra) {
+    const t = lateHost()
+    await fireEvent.click(t.row('l0')); await t.flush()
+    await key('ArrowDown')
+    for (let n = 0; n < extra; n++) await fireEvent.click(t.row(n % 2 ? 'l5' : 'l6'))
+    expect(focusReports(t)).toHaveLength(1 + extra)
+    expect(t.onselection).toHaveBeenCalledTimes(2 + extra)
+    t.queue.length = 0
+    return t
+  }
+
+  it('a focus echo with 32 reports outstanding still settles: the next move walks from the latest', async () => {
+    const t = await unechoedRun(CAP - 1)
+    await t.view.rerender({ focused: 'l1' })
+    await key('ArrowDown')
+    expect(focusReports(t)).toEqual(['l7'])
+  })
+
+  it('a focus report 33 back has dropped: its echo is the host moving focus there', async () => {
+    const t = await unechoedRun(CAP)
+    await t.view.rerender({ focused: 'l1' })
+    await key('ArrowDown')
+    expect(focusReports(t)).toEqual(['l2'])
+  })
+
+  it('a selection echo with 32 reports outstanding still settles: a ⌘-click builds on the latest', async () => {
+    const t = await unechoedRun(CAP - 1)
+    await t.view.rerender({ selection: new Set(['l1']) })
+    await fireEvent.click(t.row('l9'), { ctrlKey: true })
+    expect(t.picked()).toEqual(['l6', 'l9'])
+  })
+
+  it('a selection report 33 back has dropped: its echo is the host replacing the selection', async () => {
+    const t = await unechoedRun(CAP)
+    await t.view.rerender({ selection: new Set(['l1']) })
+    await fireEvent.click(t.row('l9'), { ctrlKey: true })
+    expect(t.picked()).toEqual(['l1', 'l9'])
+  })
+
+  // The echo lookup matches by value (review of khaotik-ui#233). Here the dropped first report, l1,
+  // recurs among the 32 kept: l1, 16 reports alternating l6/l5, l1 again, then 15 more, 33 in all.
+  // The echo of l1 settles the kept l1 and every report before it, so the gestures keep building on
+  // the latest report (l6); it is not taken as the host's own.
+  /** Reports l1, 16 alternating l6/l5, l1 again and 15 more, none echoed; the first l1 drops. */
+  async function recurringRun() {
+    const t = lateHost()
+    await fireEvent.click(t.row('l0')); await t.flush()
+    await key('ArrowDown')
+    for (let n = 0; n < 16; n++) await fireEvent.click(t.row(n % 2 ? 'l5' : 'l6'))
+    await fireEvent.click(t.row('l1'))
+    for (let n = 0; n < 15; n++) await fireEvent.click(t.row(n % 2 ? 'l5' : 'l6'))
+    expect(focusReports(t)).toHaveLength(CAP + 1)
+    expect(focusReports(t).at(-1)).toBe('l6')
+    t.queue.length = 0
+    return t
+  }
+
+  it('a dropped focus report whose value recurs among the kept: its echo settles the kept copy', async () => {
+    const t = await recurringRun()
+    await t.view.rerender({ focused: 'l1' })
+    await key('ArrowDown')
+    expect(focusReports(t)).toEqual(['l7'])
+  })
+
+  it('a dropped selection report whose value recurs among the kept: its echo settles the kept copy', async () => {
+    const t = await recurringRun()
+    await t.view.rerender({ selection: new Set(['l1']) })
+    await fireEvent.click(t.row('l9'), { ctrlKey: true })
+    expect(t.picked()).toEqual(['l6', 'l9'])
+  })
+})
+
 // Review 3's independent property test, with its model, seeds and gesture mix, run twice: with a
 // host that echoes at once, and with a host that echoes each report in order after 0 to 3 gestures.
 // After every step the table's own selection (its latest report, or the host's replacement) and its

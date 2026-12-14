@@ -520,9 +520,12 @@ DataTable multiselect  selection={Set}  onselection(set)  focused={id}  onfocusc
 ```
 
 With `multiselect`, `selected` is ignored. Both `selection` and `focused` are the
-host's, and the table asks for each separately. Echo both back, or nothing
-moves. Space, Return and `onopen` act on the focused row. The kit holds the
-Shift anchor itself.
+host's, and the table asks for each separately. Echo both back: the selection
+fill draws your `selection` and the focus ring your `focused`, so an unechoed
+report changes neither. The gestures still build on the table's own latest
+reports, so without a focus echo the move keys walk on from the last row the
+table asked for while the ring stays put. Space, Return and `onopen` act on the
+focused row. The kit holds the Shift anchor itself.
 
 The gestures follow the macOS list convention:
 
@@ -561,6 +564,22 @@ report, and a filter hiding that row hands focus on from it. A `focused` that
 matches no unechoed report is your own move, and the table adopts it. The focus
 ring and the Tab stop stay where your `focused` puts them, as the selection fill
 follows your `selection`.
+
+Both queues of unechoed reports have two limits:
+
+- **A report you collapse leaves a stale entry.** If the user moves focus from
+  A to B and back to A, and you fold both reports into no change to `focused`,
+  the report of B stays queued. A later move of your own to B is then read as
+  the echo of that report and is not adopted: the gestures keep building on A
+  while the ring shows B, until the next `focused` you send after it. The
+  selection queue behaves the same way when two reports cancel out.
+- **Only the latest 32 reports are kept.** A report older than that is dropped.
+  Its echo settles the oldest kept report with the same value, if there is one,
+  together with every report before it. Only if no kept report has that value
+  is the echo taken as your own move or replacement. Past the cap, the table may
+  briefly follow stale echoes until you catch up. A host that echoes in order
+  with at most 32 reports outstanding loses nothing. A host that never echoes
+  holds the table to 32.
 
 Filter with `filter` or `rowFilter`, not by passing fewer `rows`. A row a filter
 hides keeps its selection. An id that leaves `rows` is pruned through
