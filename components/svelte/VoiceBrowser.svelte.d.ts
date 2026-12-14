@@ -52,19 +52,23 @@ declare const VoiceBrowser: import("svelte").Component<{
      */
     onstop?: () => void;
     /**
-     * Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
+     * Provisional (Cast legibility). The host's trait fields, in order: each draws a column, a facet and a search term unless opted out, and the profile's lines. Without them, today's five (Tone, Gender, Age, Accent, Language) apply. A field that never drops (Tone) is always drawn; any other draws a column or facet only with 2 or more distinct values over `voices`. Columns are measured over every voice, so filtering never moves them, and nothing is ever truncated.
+     */
+    fields?: readonly import("./lib/types.js").VoiceField[];
+    /**
+     * Controlled search, even over dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`). Without `fields` it covers every other supplied text field; with `fields`, the name, the description and each field whose `search` is not false.
      */
     query?: string;
     /**
-     * Controlled multi-value filters. No demographic values are inferred.
+     * Controlled multi-value filters, keyed by field key. No demographic values are inferred. A voice with no value for a faceted field shows only while that facet has no selection.
      */
-    facets?: Partial<Record<"accent" | "tone" | "gender" | "ageRange" | "language", readonly string[]>>;
+    facets?: Partial<Record<string, readonly string[]>>;
     /**
      * Requested filter; nothing locally commits.
      */
     onfilter?: (filter: {
         query: string;
-        facets: Partial<Record<"accent" | "tone" | "gender" | "ageRange" | "language", readonly string[]>>;
+        facets: Partial<Record<string, readonly string[]>>;
     }) => void;
     /**
      * Sort passed through to DataTable; Name A–Z by default.
@@ -131,19 +135,23 @@ type Props = {
      */
     onstop?: () => void;
     /**
-     * Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
+     * Provisional (Cast legibility). The host's trait fields, in order: each draws a column, a facet and a search term unless opted out, and the profile's lines. Without them, today's five (Tone, Gender, Age, Accent, Language) apply. A field that never drops (Tone) is always drawn; any other draws a column or facet only with 2 or more distinct values over `voices`. Columns are measured over every voice, so filtering never moves them, and nothing is ever truncated.
+     */
+    fields?: readonly import("./lib/types.js").VoiceField[];
+    /**
+     * Controlled search, even over dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`). Without `fields` it covers every other supplied text field; with `fields`, the name, the description and each field whose `search` is not false.
      */
     query?: string;
     /**
-     * Controlled multi-value filters. No demographic values are inferred.
+     * Controlled multi-value filters, keyed by field key. No demographic values are inferred. A voice with no value for a faceted field shows only while that facet has no selection.
      */
-    facets?: Partial<Record<"accent" | "tone" | "gender" | "ageRange" | "language", readonly string[]>>;
+    facets?: Partial<Record<string, readonly string[]>>;
     /**
      * Requested filter; nothing locally commits.
      */
     onfilter?: (filter: {
         query: string;
-        facets: Partial<Record<"accent" | "tone" | "gender" | "ageRange" | "language", readonly string[]>>;
+        facets: Partial<Record<string, readonly string[]>>;
     }) => void;
     /**
      * Sort passed through to DataTable; Name A–Z by default.

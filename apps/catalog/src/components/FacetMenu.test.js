@@ -118,3 +118,22 @@ describe('FacetMenu summary (Cast legibility K5)', () => {
     expect(trigger.textContent?.trim()).toBe('Tone: Bright, Firm, Warm')
   })
 })
+
+// Cast legibility K6 (M8): a host note is plain text outside role="menu", described-by.
+describe('FacetMenu note (Cast legibility K6)', () => {
+  it('renders the host note outside the menu and names it as the menu description', async () => {
+    render(FacetMenu, { props: { label: 'Perceived ethnicity', options: ['Label alpha', 'Label beta'], note: 'Host note text.' } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Perceived ethnicity: Any' }))
+    const menu = await screen.findByRole('menu')
+    const note = document.getElementById(menu.getAttribute('aria-describedby') ?? '')
+    expect(note).toHaveTextContent(/^Host note text\.$/)
+    expect(menu.contains(note)).toBe(false)
+    expect(note?.closest('[role="menu"]')).toBeNull()
+  })
+
+  it('without a note the menu has no description', async () => {
+    render(FacetMenu, { props: { label: 'Tone', options: ['Firm', 'Warm'] } })
+    await fireEvent.click(screen.getByRole('button', { name: 'Tone: Any' }))
+    expect(await screen.findByRole('menu')).not.toHaveAttribute('aria-describedby')
+  })
+})

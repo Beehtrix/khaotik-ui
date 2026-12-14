@@ -2434,6 +2434,27 @@ const atlasProps = {
 // Illustrative Cast states on Engine's character rows and khaosd's voice catalog.
 // No V2 casting/narrator/permission capture is implied; the local host owns diagnostic edits.
 const castRoles = engineCharacterRows.map((row) => ({ ...row, kind: 'character', state: 'unknown' }))
+// Cast legibility K6/K7: the 30 captured Gemini TTS voices with DIAGNOSTIC traits (D62/D74) laid
+// over them: Gender and Age bands, a uniform Pitch, and placeholder perceived-ethnicity labels
+// (labelled, unlabelled and designed). The labels are placeholders, not perceptions of these voices.
+// The notes and the source wording are product's copy (product-cast-decisions §4,
+// product-arch-decisions §5), passed as host copy.
+const traitVoices = voicesData.filter((voice) => voice.provider === 'Gemini TTS').map((voice, i) => ({
+  ...voice,
+  traitGender: voice.gender ? voice.gender[0].toUpperCase() + voice.gender.slice(1) : '',
+  ageBand: ['20s', '30s', '40s', '50s'][i % 4],
+  ageSource: i % 4 === 0 ? 'estimated by listening, Dec 2026' : '',
+  pitch: 'Medium',
+  ...(i >= 27 ? { ethnicity: 'Placeholder label C', ethnicitySource: 'designed by Khaos' } : i % 3 === 0 ? { ethnicity: 'Placeholder label A', ethnicitySource: 'labelled by listening, Dec 2026' } : i % 3 === 1 ? { ethnicity: 'Placeholder label B', ethnicitySource: 'labelled by a model from the sample, Dec 2026' } : {}),
+}))
+const traitFields = [
+  { key: 'tone', label: 'Tone', priority: 0, value: (v) => v.tone },
+  { key: 'gender', label: 'Gender', priority: 2, value: (v) => v.traitGender },
+  { key: 'age', label: 'Age', priority: 3, value: (v) => v.ageBand, source: (v) => v.ageSource, note: 'Some ages are estimates. Each voice\'s details give the source.' },
+  { key: 'accent', label: 'Accent', priority: 4, value: (v) => v.accent },
+  { key: 'pitch', label: 'Pitch', priority: 6, value: (v) => v.pitch },
+  { key: 'ethnicity', label: 'Perceived ethnicity', column: false, value: (v) => v.ethnicity, source: (v) => v.ethnicitySource, note: 'Labels describe how a voice sounds to a listener, or how Khaos designed it. Each voice\'s details give the source.' },
+]
 const castVoice = voicesData[0] ? { voiceId: voicesData[0].id, name: voicesData[0].name, playable: Boolean(voicesData[0].sampleURL) } : null
 const castFacets = [...new Set(voicesData.map((voice) => voice.tone).filter(Boolean))]
 
@@ -2777,6 +2798,8 @@ export const fixtures = [
       { label: 'khaosd supplied tones', props: { label: 'Tone', options: castFacets } },
       { label: 'Chosen (illustrative state)', props: { label: 'Tone', options: castFacets, values: castFacets.slice(0, 1) } },
       // Cast legibility K5 (provisional): three or more chosen values summarised by count; every value stays in the name.
+      // Cast legibility K6 (provisional): product's Perceived ethnicity note, as host copy, outside the menu.
+      { label: 'With a host note (illustrative state)', props: { label: 'Perceived ethnicity', options: ['Placeholder label A', 'Placeholder label B'], note: 'Labels describe how a voice sounds to a listener, or how Khaos designed it. Each voice\'s details give the source.' } },
       { label: 'Count summary, three chosen (illustrative state)', props: { label: 'Tone', options: castFacets, values: castFacets.slice(0, 3), summary: 'count' } },
     ],
   },
@@ -3813,6 +3836,8 @@ export const fixtures = [
     id: 'voice-browser', name: 'VoiceBrowser', kind: 'component', section: 'components', group: 'lists', component: VoiceBrowser,
     examples: [
       { label: 'khaosd voices (not Engine V2)', props: { voices: voicesData } },
+      // Cast legibility K6 (provisional): host-declared trait fields over captured voices, diagnostic traits.
+      { label: 'Host trait fields, Gemini voices (diagnostic traits)', props: { voices: traitVoices, fields: traitFields, marks: { current: traitVoices[2]?.id, usedBy: { [traitVoices[0]?.id ?? '']: ['VINCENT'] } } } },
       { label: 'Empty', props: { voices: [] } },
       { label: 'Reading', props: { status: { kind: 'loading' } } },
     ],
