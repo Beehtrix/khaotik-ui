@@ -2776,6 +2776,8 @@ export const fixtures = [
     examples: [
       { label: 'khaosd supplied tones', props: { label: 'Tone', options: castFacets } },
       { label: 'Chosen (illustrative state)', props: { label: 'Tone', options: castFacets, values: castFacets.slice(0, 1) } },
+      // Cast legibility K5 (provisional): three or more chosen values summarised by count; every value stays in the name.
+      { label: 'Count summary, three chosen (illustrative state)', props: { label: 'Tone', options: castFacets, values: castFacets.slice(0, 3), summary: 'count' } },
     ],
   },
   {

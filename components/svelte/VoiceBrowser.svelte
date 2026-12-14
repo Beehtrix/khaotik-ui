@@ -20,7 +20,7 @@
    * @property {import('./lib/types.js').PlaybackState | null} [playback] The window owner's shared snapshot.
    * @property {(id: string, options: {alt: boolean}) => void} [onplay] Explicit candidate/current-listen gesture; host chooses the current voice for alt.
    * @property {() => void} [onstop] Explicit shared-owner stop.
-   * @property {string} [query] Controlled search across every supplied text field, even dropped columns.
+   * @property {string} [query] Controlled search across every supplied descriptive text field, even dropped columns; never ids or URLs (`id`, `providerId`, `sampleURL`).
    * @property {Partial<Record<FacetField, readonly string[]>>} [facets] Controlled multi-value filters. No demographic values are inferred.
    * @property {(filter: {query: string, facets: Partial<Record<FacetField, readonly string[]>>}) => void} [onfilter] Requested filter; nothing locally commits.
    * @property {{key: string, dir: 1|-1}} [sort] Sort passed through to DataTable; Name A–Z by default.
@@ -42,8 +42,10 @@
   ]
   const options = $derived(fields.map((field) => ({ ...field, values: [...new Set(voices.map((voice) => voice[field.key]).filter((value) => typeof value === 'string' && value.trim() !== ''))].sort((a, b) => a.localeCompare(b)) })))
   const availableFacets = $derived(options.filter((field) => field.values.length >= 2))
+  /** Identifiers and locations, never what a voice is like (#185). */
+  const unsearched = new Set(['id', 'providerId', 'sampleURL'])
   const narrowed = $derived(voices.filter((voice) => {
-    const matchesQuery = !query.trim() || Object.values(voice).flat().some((value) => typeof value === 'string' && value.toLowerCase().includes(query.trim().toLowerCase()))
+    const matchesQuery = !query.trim() || Object.entries(voice).filter(([key]) => !unsearched.has(key)).flatMap(([, value]) => value).some((value) => typeof value === 'string' && value.toLowerCase().includes(query.trim().toLowerCase()))
     return matchesQuery && availableFacets.every((field) => !facets[field.key]?.length || facets[field.key]?.includes(voice[field.key] ?? ''))
   }))
   const filtered = $derived(Boolean(query.trim()) || availableFacets.some((field) => facets[field.key]?.length))
@@ -70,7 +72,7 @@
   {@render header?.()}
   <div class="voice-browser__filters">
     <FilterField value={query} label="Search voices" placeholder="Search voices" oninput={(value) => onfilter?.({ query: value, facets })} />
-    {#each availableFacets as field (field.key)}<FacetMenu label={field.label} options={field.values} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
+    {#each availableFacets as field (field.key)}<FacetMenu label={field.label} summary="count" options={field.values} values={facets[field.key] ?? []} onselect={(values) => onfilter?.({ query, facets: { ...facets, [field.key]: values } })} />{/each}
     <span class="voice-browser__count">{narrowed.length} of {voices.length}</span>
   </div>
   {#if noSamples}<p class="voice-browser__note">Engine has no voice samples yet, so voices can't be heard here.</p>{/if}
