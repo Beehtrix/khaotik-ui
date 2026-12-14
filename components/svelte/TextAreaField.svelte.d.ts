@@ -37,9 +37,13 @@ declare const TextAreaField: import("svelte").Component<{
      */
     oninput?: (value: string) => void;
     /**
-     * Called with the text on Cmd+Enter (Ctrl+Enter off Apple).
+     * Called with the text on Cmd+Enter (Ctrl+Enter off Apple). Without it, Cmd+Enter is left to the page.
      */
     onsubmit?: (value: string) => void;
+    /**
+     * Shows a live character count against this limit, in danger text past it. Soft: input is never blocked.
+     */
+    limit?: number;
 }, {}, "">;
 type Props = {
     /**
@@ -75,7 +79,11 @@ type Props = {
      */
     oninput?: (value: string) => void;
     /**
-     * Called with the text on Cmd+Enter (Ctrl+Enter off Apple).
+     * Called with the text on Cmd+Enter (Ctrl+Enter off Apple). Without it, Cmd+Enter is left to the page.
      */
     onsubmit?: (value: string) => void;
+    /**
+     * Shows a live character count against this limit, in danger text past it. Soft: input is never blocked.
+     */
+    limit?: number;
 };

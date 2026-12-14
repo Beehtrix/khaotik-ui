@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { createRawSnippet, tick } from 'svelte'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import TextField from '@khaos-machine/khaotik-ui/components/svelte/TextField.svelte'
 import TextAreaField from '@khaos-machine/khaotik-ui/components/svelte/TextAreaField.svelte'
 import PasswordField from '@khaos-machine/khaotik-ui/components/svelte/PasswordField.svelte'
@@ -91,6 +93,72 @@ describe('TextAreaField', () => {
     await fireEvent.keyDown(area, { key: 'Enter', ctrlKey: true, altKey: true })
     expect(onsubmit).toHaveBeenCalledTimes(2)
     expect(onsubmit).toHaveBeenCalledWith('draft')
+  })
+})
+
+// #190 (KP6): Alpine's direction field. A soft count, never a block: the writer
+// can type past the limit, the count turns to danger text, and the host decides
+// what over the limit means (Alpine disables Record) and words it in `hint`.
+describe('TextAreaField soft count', () => {
+  const thirtyOne = 'Quietly, as if to herself, sad.'
+
+  it('shows no count without a limit', () => {
+    render(TextAreaField, { props: { label: 'Direction', value: thirtyOne } })
+    expect(screen.queryByText(/\d+ \/ \d+/)).toBeNull()
+  })
+
+  it('shows the count against the limit, read out with the hint', () => {
+    render(TextAreaField, { props: { label: 'Direction', value: thirtyOne, limit: 300, hint: 'Edited. Takes recorded now use this.' } })
+    expect(screen.getByText('31 / 300')).toBeInTheDocument()
+    expect(describedBy(screen.getByLabelText('Direction'))).toEqual(['Edited. Takes recorded now use this.', '31 / 300'])
+  })
+
+  it('counts live as the writer types, before the host echoes the value back', async () => {
+    const user = userEvent.setup()
+    render(TextAreaField, { props: { label: 'Direction', value: '', limit: 300 } })
+    await user.type(screen.getByLabelText('Direction'), 'abc')
+    expect(screen.getByText('3 / 300')).toBeInTheDocument()
+  })
+
+  it('follows a value the host sets', async () => {
+    const { rerender } = render(TextAreaField, { props: { label: 'Direction', value: 'abc', limit: 300 } })
+    await rerender({ label: 'Direction', value: thirtyOne, limit: 300 })
+    expect(screen.getByText('31 / 300')).toBeInTheDocument()
+  })
+
+  it('counts characters, so an emoji is one', () => {
+    render(TextAreaField, { props: { label: 'Direction', value: 'sad 😢', limit: 300 } })
+    expect(screen.getByText('5 / 300')).toBeInTheDocument()
+  })
+
+  it('marks the count over the limit without blocking input or invalidating the field', async () => {
+    const user = userEvent.setup()
+    const oninput = vi.fn()
+    render(TextAreaField, { props: { label: 'Direction', value: '', limit: 3, oninput } })
+    const area = screen.getByLabelText('Direction')
+    expect(area).not.toHaveAttribute('maxlength')
+    await user.type(area, 'abc')
+    expect(screen.getByText('3 / 3')).not.toHaveAttribute('data-over')
+    await user.type(area, 'd')
+    expect(oninput).toHaveBeenLastCalledWith('abcd')
+    expect(screen.getByText('4 / 3')).toHaveAttribute('data-over')
+    expect(area).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('leaves Cmd+Enter to the page when there is no onsubmit', async () => {
+    render(TextAreaField, { props: { label: 'Direction', value: thirtyOne, limit: 300 } })
+    const area = screen.getByLabelText('Direction')
+    expect(await fireEvent.keyDown(area, { key: 'Enter' })).toBe(true)
+    expect(await fireEvent.keyDown(area, { key: 'Enter', metaKey: true })).toBe(true)
+    expect(await fireEvent.keyDown(area, { key: 'Enter', ctrlKey: true })).toBe(true)
+  })
+
+  // jsdom resolves no stylesheet, so the danger colour is read from the source (RULES.md, "Testing and delivery").
+  it('draws the over-limit count in danger text', () => {
+    const source = readFileSync(join(import.meta.dirname, '../../../..', 'components/svelte/TextAreaField.svelte'), 'utf8')
+    const styles = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = styles.match(/:global\(\.kfield__count\[data-over\]\)\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toMatch(/color:\s*var\(--tone-danger\)/)
   })
 })
 

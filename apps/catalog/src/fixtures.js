@@ -414,6 +414,9 @@ const screenplayElements = (segment) => [
       ? [{ id: `${e.elementId}:cue`, kind: 'character', text: e.characterName }, { id: e.elementId, kind: 'dialogue', text: e.text }]
       : [{ id: e.elementId, kind: e.elementType, text: e.text }]),
 ]
+// TextAreaField's soft count (#190): a real parenthetical, and a real line past the example limit.
+const countedDirection = compositionData.segments.flatMap((segment) => segment.events).find((event) => event.parenthetical && !/CONT'D|V\.O\./.test(event.parenthetical))?.parenthetical ?? ''
+const overLimitText = dialoguesData.find((d) => d.text.length > 300)?.text ?? ''
 const screenplayDocument = {title:'BROKEN IN 4 PLACES',scenes:compositionData.segments.filter(segment=>segment.sceneId).map(segment=>({id:segment.sceneId,heading:segment.label,blocks:segment.events.map(event=>({id:event.elementId,kind:event.elementType,text:event.text??'',speaker:event.characterName??'',parenthetical:event.parenthetical??'',centered:false,simultaneous:false,editable:['action','dialogue'].includes(event.elementType)}))}))}
 // CommandPalette's commands: the toolbar's, plus the window ones the registry will hold.
 const paletteCommands = [
@@ -3097,6 +3100,11 @@ export const fixtures = [
       { label: 'Empty', props: { label: 'Notes', name: 'notes', value: '' } },
       { label: 'With hint', props: { label: 'Logline', name: 'logline', rows: 2, hint: 'One or two sentences. Cmd+Enter saves.', value: '' } },
       { label: 'Invalid', props: { label: 'Logline', name: 'logline', rows: 2, required: true, value: '', error: 'Add a logline before saving.' } },
+      // #190 (KP6): the soft count Alpine's direction field uses. The texts are captured: a
+      // parenthetical from composition.json and the first dialogue.json line past 300 characters.
+      // The limit of 300 is the issue's example, not Engine's.
+      { label: 'Soft count', props: { label: 'Direction', name: 'direction', rows: 2, limit: 300, value: countedDirection } },
+      { label: 'Over the limit (input not blocked)', props: { label: 'Direction', name: 'direction', rows: 2, limit: 300, value: overLimitText } },
     ],
   },
   {
