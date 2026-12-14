@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as layout from '@khaos-machine/khaotik-ui/components/svelte/lib/atlas/layout.js'
 import { atlas as captured } from './engine-capture.js'
+import { EPS, witness } from './atlas-layout-witness.js'
+import * as base from './atlas-layout-base-ee2c7bb.js'
 
 const { createLayouts } = layout
 const character = {
@@ -238,5 +240,227 @@ describe('thinLabels builds its entries only through labelEntries (N2)', () => {
   })
   it('builds no entry of its own', () => {
     expect(thin).not.toMatch(/\bnameBox\b|\bcountBox\b|\border\s*:|scene_count/)
+  })
+})
+
+// #195: every node is placed, on any story. Synthetic atlases shaped like the investigator's
+// threshold probe; none of this is live data. A contribution test leaves the `all` lens empty, so
+// createLayouts does not run the force pass over it.
+const KINDS = ['character', 'location', 'scene']
+const synthNode = (kind, i, scene_count) => ({
+  id: `${kind}_${i}`,
+  kind,
+  label: `${kind} ${i}`,
+  number: i,
+  state: 'unknown',
+  reasons: [],
+  raw: { scene_count },
+})
+/** `n` nodes of `kind`, each at `sceneCount`, in their lens; in the `all` lens too when `all`. */
+const synthetic = (kind, n, sceneCount, { all = false } = {}) => {
+  const nodes = Array.from({ length: n }, (_, i) => synthNode(kind, i, sceneCount))
+  const lenses = Object.fromEntries(KINDS.map((k) => [k, { nodes: k === kind ? nodes : [], edges: [] }]))
+  return { schemaVersion: 1, lenses: { ...lenses, all: { nodes: all ? nodes : [], edges: [] } }, neighborhoods: {}, locationGroups: [] }
+}
+/** An `all` lens of `n` nodes in S76's kind proportions (59 / 76 / 119 of 254), counts cycling. */
+const mix = (n) => {
+  const characters = Math.round((n * 59) / 254),
+    places = Math.round((n * 76) / 254)
+  const byKind = {
+    character: Array.from({ length: characters }, (_, i) => synthNode('character', i, i % 25)),
+    location: Array.from({ length: places }, (_, i) => synthNode('location', i, i % 13)),
+    scene: Array.from({ length: n - characters - places }, (_, i) => synthNode('scene', i, 1)),
+  }
+  const lenses = Object.fromEntries(KINDS.map((k) => [k, { nodes: byKind[k], edges: [] }]))
+  return { schemaVersion: 1, lenses: { ...lenses, all: { nodes: KINDS.flatMap((k) => byKind[k]), edges: [] } }, neighborhoods: {}, locationGroups: [] }
+}
+const meter = () => ({ attempts: 0, searches: 0, spilled: 0 })
+/** The lens's graph: contributionLayout for a kind, freeMap (variant A) for `all`. */
+const graphOf = (layouts, lens) => (lens === 'all' ? layouts.layout('A') : layouts.contributionLayout(lens))
+/** Lay `atlas`'s `lens` out with a fresh meter; returns the graph and the meter. */
+const measured = (atlas, lens) => {
+  const m = meter()
+  return { graph: graphOf(createLayouts(atlas, m), lens), meter: m }
+}
+
+// G1 and G1b run the base layout, frozen from ee2c7bb, beside the live one in the same process, so
+// they prove "unchanged by the fix" on any architecture. A digest recorded on one machine cannot:
+// V8's Math.sin and Math.cos differ by one ulp between arm64 and x64 (#195 F2).
+/** #195's error for the lens: contributionLayout cannot "position" a node, freeMap cannot "place" one. */
+const capError = (lens) => (lens === 'all' ? /^Could not place / : /^Could not position /)
+/**
+ * The lens's layout of `atlas` by the base and by the live layout. `before` is null and `baseError`
+ * holds the error when the base throws #195's error; any other error is rethrown.
+ */
+const beside = (atlas, lens) => {
+  let before = null,
+    baseError = null
+  try {
+    before = graphOf(base.createLayouts(atlas), lens)
+  } catch (error) {
+    if (!capError(lens).test(error.message)) throw error
+    baseError = error
+  }
+  return { before, baseError, after: graphOf(createLayouts(atlas), lens) }
+}
+/**
+ * Lays `atlas` out by the base and the live layout, and asserts what `baseDoes`: 'completes', and the
+ * live layout equals it; or 'throws' #195's error, and the live layout places every node. Either way
+ * the live layout passes the witness.
+ */
+const expectAgainstBase = (atlas, lens, baseDoes) => {
+  const { before, baseError, after } = beside(atlas, lens)
+  if (baseDoes === 'completes') {
+    expect(baseError?.message ?? null).toBeNull()
+    expect(after).toStrictEqual(before)
+  } else {
+    expect(before).toBeNull()
+    expect(baseError?.message).toMatch(capError(lens))
+    expect(after.nodes).toHaveLength(atlas.lenses[lens].nodes.length)
+  }
+  expect(witness(atlas, lens, after)).toEqual([])
+}
+
+describe('G1: the captured atlas lays out exactly as the base did (#195)', () => {
+  // Real data, far from any threshold: the base completes, so this is an equality, not a witness.
+  it.each(['all', 'character', 'location'])('the %s layout equals the base layout', (lens) => {
+    expectAgainstBase(captured, lens, 'completes')
+  })
+})
+
+// G1b: the base's hardest successful searches. The base must complete on each, so the case reds if
+// the fix spills early or lowers either cap below what these searches need.
+describe('G1b: near-threshold layouts equal the base, which completes on each (#195)', () => {
+  it.each([
+    ['location', 49, 3],
+    ['character', 56, 3],
+    ['all', 85, 12],
+  ])('%s, %i nodes at scene_count %i', (lens, n, sceneCount) => {
+    const atlas = lens === 'all' ? synthetic('location', n, sceneCount, { all: true }) : synthetic(lens, n, sceneCount)
+    expectAgainstBase(atlas, lens, 'completes')
+  })
+})
+
+// R1-R3: the throws #195 reported. The frozen base throws "Could not position" (contributionLayout)
+// or "Could not place" (freeMap) on each; the live layout places every node.
+describe('every node is placed past the search cap (#195)', () => {
+  it.each([
+    ['R1', 'location', 66, 3],
+    ['R2', 'character', 60, 3],
+    ['R3', 'all', 100, 12],
+  ])('%s: the base throws on the %s layout of %i nodes at scene_count %i; the live layout places every node', (_, lens, n, sceneCount) => {
+    const atlas = lens === 'all' ? synthetic('location', n, sceneCount, { all: true }) : synthetic(lens, n, sceneCount)
+    expectAgainstBase(atlas, lens, 'throws')
+  })
+})
+
+// W1-W4: the work bound, counted rather than timed. Each owner searches until its first failure,
+// then every later node takes the next grid slot without searching.
+const places1200 = synthetic('location', 1200, 0)
+const mix500 = mix(500)
+const cap160 = synthetic('location', 160, 12, { all: true })
+
+describe('W1: exactly one search fails, then nothing searches (#195)', () => {
+  it.each([
+    ['places 1,200 at scene_count 0', places1200, 'location'],
+    ['the 500-node mix', mix500, 'all'],
+    ['160 places at the cap', cap160, 'all'],
+  ])('%s', (_, atlas, lens) => {
+    const { meter: m } = measured(atlas, lens)
+    const n = atlas.lenses[lens].nodes.length
+    expect(m.spilled).toBeGreaterThan(0)
+    expect(m.searches).toBe(n - m.spilled + 1)
+  })
+})
+
+describe('W2: the search stays within its stated ceiling (#195)', () => {
+  it('contributionLayout: at most 12,000 attempts a search, and 780,000 in all', () => {
+    const { meter: m } = measured(places1200, 'location')
+    expect(m.attempts).toBeLessThanOrEqual(m.searches * 12000)
+    expect(m.attempts).toBeLessThanOrEqual(780000)
+  })
+  it('freeMap: at most 20,000 attempts a search', () => {
+    const { meter: m } = measured(mix500, 'all')
+    expect(m.attempts).toBeLessThanOrEqual(m.searches * 20000)
+  })
+})
+
+describe('W3: the spill tail adds no attempts (#195)', () => {
+  it('150 and 1,200 places at scene_count 0 make the same attempts', () => {
+    const at150 = measured(synthetic('location', 150, 0), 'location').meter
+    const at1200 = measured(places1200, 'location').meter
+    expect(at150.spilled).toBeGreaterThan(0)
+    expect(at1200.attempts).toBe(at150.attempts)
+  })
+})
+
+/** Whether each spilled node sits on its slot, `x0 + (k mod c)·pitchX`, `y0 + floor(k/c)·pitchY`. */
+const onGrid = (spilled, { x0, y0, columns, pitchX, pitchY }) =>
+  spilled.every(
+    (n, k) =>
+      Math.abs(n.x - (x0 + (k % columns) * pitchX)) <= EPS &&
+      Math.abs(n.y - (y0 + Math.floor(k / columns) * pitchY)) <= EPS,
+  )
+
+describe('W4: spilled nodes sit on their grid (#195)', () => {
+  it('contributionLayout: 260 apart in a row, 360 between rows', () => {
+    const { graph, meter: m } = measured(places1200, 'location')
+    const searched = graph.nodes.slice(0, -m.spilled),
+      spilled = graph.nodes.slice(-m.spilled)
+    const xs = searched.map((n) => n.x)
+    const columns = Math.max(Math.floor((Math.max(...xs) - Math.min(...xs)) / 260) + 1, Math.ceil(Math.sqrt(m.spilled)))
+    expect(onGrid(spilled, { x0: spilled[0].x, y0: spilled[0].y, columns, pitchX: 260, pitchY: 360 })).toBe(true)
+  })
+  it.each([
+    ['the 500-node mix', mix500],
+    ['160 places at the cap', cap160],
+  ])('freeMap, %s: from x 133.5, 190 apart', (_, atlas) => {
+    const { graph, meter: m } = measured(atlas, 'all')
+    const spilled = graph.nodes.slice(-m.spilled)
+    const columns = Math.max(12, Math.ceil(Math.sqrt(m.spilled)))
+    expect(onGrid(spilled, { x0: 133.5, y0: spilled[0].y, columns, pitchX: 190, pitchY: 190 })).toBe(true)
+  })
+})
+
+// G2: a hang guard only; W1-W4 witness the work bound. The layout call alone is timed, after
+// createLayouts returns.
+describe('G2: large lenses lay out whole and promptly (#195)', () => {
+  it.each([
+    ['150 places at the cap', synthetic('location', 150, 12), 'location'],
+    ['120 characters at the cap', synthetic('character', 120, 24), 'character'],
+    ['the 500-node mix', mix500, 'all'],
+  ])('%s', (_, atlas, lens) => {
+    const layouts = createLayouts(atlas)
+    const start = performance.now()
+    const graph = graphOf(layouts, lens)
+    const elapsed = performance.now() - start
+    expect(witness(atlas, lens, graph)).toEqual([])
+    expect(elapsed).toBeLessThan(1500)
+  })
+})
+
+// The witness itself must fail a broken layout, or every pass above is vacuous.
+describe('the layout witness rejects a broken layout (#195)', () => {
+  const places = synthetic('location', 3, 0)
+  const good = createLayouts(places).contributionLayout('location')
+  const broken = (change) => ({ ...good, ...change(good) })
+  it('passes the real layout and an empty lens', () => {
+    expect(witness(places, 'location', good)).toEqual([])
+    const none = synthetic('location', 0, 0)
+    expect(witness(none, 'location', createLayouts(none).contributionLayout('location'))).toEqual([])
+  })
+  it('names nodes out of the lens order, a non-finite coordinate, a padding gap and an overlap', () => {
+    const [a, b, c] = good.nodes
+    expect(witness(places, 'location', broken((g) => ({ nodes: g.nodes.toReversed() })))).toContain('ids differ from the lens order')
+    expect(witness(places, 'location', broken(() => ({ width: Number.NaN })))).toContain('a coordinate is not finite')
+    expect(witness(places, 'location', broken((g) => ({ width: g.width + 50 })))).toContain('right padding off by 50')
+    expect(witness(places, 'location', broken(() => ({ nodes: [a, { ...b, x: a.x, y: a.y }, c] })))).toContain(`${a.id} overlaps ${b.id}`)
+  })
+  it('names a free-map node outside the canvas', () => {
+    const all = synthetic('location', 3, 0, { all: true })
+    const map = createLayouts(all).layout('A')
+    const [first, ...rest] = map.nodes
+    expect(witness(all, 'all', map)).toEqual([])
+    expect(witness(all, 'all', { ...map, nodes: [{ ...first, x: 0 }, ...rest] })).toContain(`${first.id} outside the canvas`)
   })
 })

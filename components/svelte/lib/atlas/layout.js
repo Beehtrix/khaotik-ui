@@ -18,11 +18,34 @@ export function nodeSizeFor(node) {
 }
 
 /**
+ * The next free slot of a spill grid, `columns` wide from `(x, y)`, one call per spilled node.
+ * An owner spills once its spiral search fails, so every node is placed and no search repeats
+ * (#195).
+ */
+function spillGrid({ x, y, columns, pitchX, pitchY }, meter) {
+  let slot = 0
+  return () => {
+    meter.spilled++
+    const at = { x: x + (slot % columns) * pitchX, y: y + Math.floor(slot / columns) * pitchY }
+    slot++
+    return at
+  }
+}
+
+/**
  * Geometry only: every lens, neighborhood and region membership is Khaos Engine's
  * (`GET /v0/stories/{id}/atlas`). Nodes are placed in each lens's own order, and each carries
  * that index as `order`, by which its label is kept (frame ruling (g)).
+ *
+ * Each placing owner (contributionLayout, and variant A's free map) searches a capped spiral for
+ * each node. At its first failed search it lays out a grid beyond everything placed, and every
+ * later node takes the grid's next slot without searching (#195).
+ * @param {any} atlas
+ * @param {{ attempts: number, searches: number, spilled: number }} [meter] A diagnostic: when
+ *   given, every placing call adds its spiral searches, their attempts and its spilled nodes to
+ *   it. It never changes the output.
  */
-export function createLayouts(atlas) {
+export function createLayouts(atlas, meter = { attempts: 0, searches: 0, spilled: 0 }) {
   const size = (n, order) => ({ ...n, size: nodeSizeFor(n), order })
   const nodes = atlas.lenses.all.nodes.map(size),
     edges = atlas.lenses.all.edges
@@ -38,11 +61,14 @@ export function createLayouts(atlas) {
         contribution: true,
       }
     const placed = []
-    for (const node of ranked) {
+    let spill
+    for (const [index, node] of ranked.entries()) {
       const size = nodeSize(node)
       let position
+      if (!spill) meter.searches++
       // Deterministic packing; include space for the persistent name and count.
-      for (let attempt = 0; attempt < 12000; attempt++) {
+      for (let attempt = 0; !spill && attempt < 12000; attempt++) {
+        meter.attempts++
         const angle = attempt * 2.3999632297,
           radius = Math.sqrt(attempt) * 7
         const x = Math.cos(angle) * radius * 1.9,
@@ -61,8 +87,25 @@ export function createLayouts(atlas) {
           break
         }
       }
-      if (!position) throw new Error(`Could not position ${node.label}`)
-      placed.push({ ...node, ...position })
+      // The first failed search spills: one row of 260-wide columns, rows 360 apart, below every
+      // placed node by more than the 145 label gap plus the largest half-size (210 / 2).
+      if (!position && !spill) {
+        const xs = placed.map((p) => p.x)
+        spill = spillGrid(
+          {
+            x: Math.min(...xs),
+            y: Math.max(...placed.map((p) => p.y + nodeSize(p) / 2)) + 145 + 105 + 1,
+            columns: Math.max(
+              Math.floor((Math.max(...xs) - Math.min(...xs)) / 260) + 1,
+              Math.ceil(Math.sqrt(ranked.length - index)),
+            ),
+            pitchX: 260,
+            pitchY: 360,
+          },
+          meter,
+        )
+      }
+      placed.push({ ...node, ...(position ?? spill()) })
     }
     const left = Math.min(...placed.map((p) => p.x - nodeSize(p) / 2)) - 100
     const top = Math.min(...placed.map((p) => p.y - nodeSize(p) / 2)) - 80
@@ -357,17 +400,22 @@ export function createLayouts(atlas) {
   }
 
   let freeMapCache
+  /** The largest disc freeMap draws, a 210 node at 0.35 plus its 20 margin. */
+  const SPILL_RADIUS = 93.5
   function freeMap() {
     if (freeMapCache) return freeMapCache
     const width = 2400,
       height = 1700,
       placed = []
-    for (const node of constellationPoints) {
+    let spill, firstSpilled
+    for (const [index, node] of constellationPoints.entries()) {
       const radius = nodeSize(node) * 0.35 + 20
       const targetX = (node.x / W) * width,
         targetY = (node.y / H) * height
       let position
-      for (let attempt = 0; attempt < 20000; attempt++) {
+      if (!spill) meter.searches++
+      for (let attempt = 0; !spill && attempt < 20000; attempt++) {
+        meter.attempts++
         const angle = attempt * 2.3999632297,
           distance = Math.sqrt(attempt) * 9
         const x = targetX + Math.cos(angle) * distance,
@@ -384,10 +432,31 @@ export function createLayouts(atlas) {
           break
         }
       }
-      if (!position) throw new Error(`Could not place ${node.label}`)
-      placed.push({ ...node, ...position, radius })
+      // The first failed search spills: rows of 190-wide slots below every placed disc. No
+      // radius exceeds 93.5 (210 * 0.35 + 20), so 190 apart never collide.
+      if (!position && !spill) {
+        firstSpilled = index
+        spill = spillGrid(
+          {
+            x: 40 + SPILL_RADIUS,
+            y: Math.max(...placed.map((p) => p.y + p.radius)) + SPILL_RADIUS + 1,
+            columns: Math.max(12, Math.ceil(Math.sqrt(constellationPoints.length - index))),
+            pitchX: 190,
+            pitchY: 190,
+          },
+          meter,
+        )
+      }
+      placed.push({ ...node, ...(position ?? spill()), radius })
     }
-    freeMapCache = { nodes: placed, edges, width, height }
+    // The canvas grows to hold the grid; with nothing spilled it is 2400 by 1700, as before.
+    const spilled = spill ? placed.slice(firstSpilled) : []
+    freeMapCache = {
+      nodes: placed,
+      edges,
+      width: Math.max(width, ...spilled.map((p) => p.x + SPILL_RADIUS + 40)),
+      height: Math.max(height, ...spilled.map((p) => p.y + SPILL_RADIUS + 40)),
+    }
     return freeMapCache
   }
 

@@ -7,8 +7,20 @@ export function nodeSizeFor(node: any): number;
  * Geometry only: every lens, neighborhood and region membership is Khaos Engine's
  * (`GET /v0/stories/{id}/atlas`). Nodes are placed in each lens's own order, and each carries
  * that index as `order`, by which its label is kept (frame ruling (g)).
+ *
+ * Each placing owner (contributionLayout, and variant A's free map) searches a capped spiral for
+ * each node. At its first failed search it lays out a grid beyond everything placed, and every
+ * later node takes the grid's next slot without searching (#195).
+ * @param {any} atlas
+ * @param {{ attempts: number, searches: number, spilled: number }} [meter] A diagnostic: when
+ *   given, every placing call adds its spiral searches, their attempts and its spilled nodes to
+ *   it. It never changes the output.
  */
-export function createLayouts(atlas: any): {
+export function createLayouts(atlas: any, meter?: {
+    attempts: number;
+    searches: number;
+    spilled: number;
+}): {
     layout: (variant: any, selectedId: any) => any;
     contributionLayout: (kind: any) => {
         nodes: any[];
