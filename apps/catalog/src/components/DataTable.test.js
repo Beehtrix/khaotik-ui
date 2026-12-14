@@ -804,3 +804,48 @@ describe('textTracks and textTokens (Cast legibility K1, §3.1)', () => {
     expect(table.fitColumns(measured, 170).map((c) => c.key)).toEqual(['name'])
   })
 })
+
+// Cast legibility K2: a glyph column (Play, Current voice) draws no header text, but its
+// header keeps its accessible name in visually hidden text (§3.5).
+describe('hidden header labels (Cast legibility K2)', () => {
+  const glyphRows = [{ id: 'a', name: 'Achernar' }, { id: 'b', name: 'Zubenelgenubi' }]
+  const glyphColumns = [
+    { key: 'play', label: 'Play', width: '32px', sortable: false, labelHidden: true, value: (/** @type {any} */ r) => r.name },
+    { key: 'mark', label: 'Current voice', width: '24px', labelHidden: true, value: (/** @type {any} */ r) => (r.id === 'a' ? '✓' : '') },
+    { key: 'name', label: 'Name', width: '1fr', value: (/** @type {any} */ r) => r.name },
+  ]
+
+  it('a glyph column hides its header text but keeps its accessible name', () => {
+    render(DataTable, { props: { rows: glyphRows, columns: glyphColumns, rowKey: (r) => r.id, label: 'Voices' } })
+    const play = screen.getByRole('columnheader', { name: 'Play' })
+    const hidden = play.querySelector('.visually-hidden')
+    expect(hidden).toHaveTextContent(/^Play$/)
+    expect(play.textContent?.trim()).toBe('Play')
+    expect(screen.getByRole('columnheader', { name: 'Name' }).querySelector('.visually-hidden')).toBeNull()
+  })
+
+  it('a sortable hidden-label header names its sort button with the hidden text, and aria-sort is unchanged', async () => {
+    const onsort = vi.fn()
+    render(DataTable, { props: { rows: glyphRows, columns: glyphColumns, rowKey: (r) => r.id, label: 'Voices', onsort } })
+    const header = screen.getByRole('columnheader', { name: 'Current voice' })
+    expect(header).toHaveAttribute('aria-sort', 'none')
+    const button = screen.getByRole('button', { name: 'Current voice' })
+    expect(button.querySelector('.visually-hidden')).toHaveTextContent('Current voice')
+    await fireEvent.click(button)
+    expect(onsort).toHaveBeenLastCalledWith({ key: 'mark', dir: 1 })
+    expect(header).toHaveAttribute('aria-sort', 'ascending')
+  })
+
+  it('keeps the visually hidden recipe local to the table', () => {
+    const style = tableSource.split('<style>')[1].split('</style>')[0]
+    const rule = /\.visually-hidden\s*\{([^}]*)\}/.exec(style)?.[1] ?? ''
+    for (const decl of ['position: absolute', 'width: 1px', 'height: 1px', 'overflow: hidden', 'clip-path: inset(50%)', 'white-space: nowrap']) expect(rule).toContain(decl)
+  })
+
+  it('measures no hidden label: the floor comes from the cells alone', () => {
+    const measure = { width: (/** @type {string} */ text) => [...text].length * 7, padding: 0 }
+    const col = { key: 'mark', label: 'Current voice', width: '24px', fit: /** @type {const} */ ('content'), sortable: false, value: (/** @type {any} */ r) => r.v }
+    expect(table.textTracks([{ ...col, labelHidden: true }], [{ v: 'ab' }], measure)).toEqual(['minmax(15px, 15px)'])
+    expect(table.textTracks([col], [{ v: 'ab' }], measure)).toEqual(['minmax(50px, 92px)'])
+  })
+})

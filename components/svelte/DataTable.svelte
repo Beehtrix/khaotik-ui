@@ -532,10 +532,10 @@
       {#each fitted as col (col.key)}
         <div class="table__header" class:table__cell--end={col.align === 'end'} role="columnheader" aria-sort={ariaSort(col)} data-ui-id="{uiId}.header.{col.key}">
           {#if col.sortable === false}
-            {col.label}
+            {#if col.labelHidden}<span class="visually-hidden">{col.label}</span>{:else}{col.label}{/if}
           {:else}
             <button type="button" class="table__sort" tabindex="-1" onclick={() => sortBy(col)}>
-              {col.label}{#if order?.key === col.key}<span aria-hidden="true">{order.dir === 1 ? ' ▴' : ' ▾'}</span>{/if}
+              {#if col.labelHidden}<span class="visually-hidden">{col.label}</span>{:else}{col.label}{/if}{#if order?.key === col.key}<span aria-hidden="true">{order.dir === 1 ? ' ▴' : ' ▾'}</span>{/if}
             </button>
           {/if}
         </div>
@@ -712,6 +712,15 @@
     text-overflow: clip;
     overflow-wrap: normal;
     word-break: normal;
+  }
+  /* A hidden header label (EngineDetails' recipe, kept local): named, never drawn. */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .table__probe {
     position: absolute;
