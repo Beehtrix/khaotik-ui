@@ -11,6 +11,8 @@
  * @property {boolean} [sortable] False turns sorting off for this column. Sortable by default.
  * @property {number} [priority] Positive values allow the column to drop when its tracks do not fit, highest first. Omitted or zero columns always stay; dropped values remain searchable and sortable.
  * @property {(row: T) => string | null | undefined} [subtitle] A second, quieter line under the cell, for the rows that have one. Filtered on, never sorted on.
+ * @property {'content' | 'fill'} [fit] Provisional (Cast legibility). Only in a `truncate={false}` table: the track is measured from the column's text. `content` gives `minmax(widest word, widest whole value)`; `fill` gives `minmax(the larger of the widest word and the declared px minimum, 1fr)`. Without it the declared `width` stands.
+ * @property {number} [fitInset] Provisional (Cast legibility). Px added to a `fit` column's measured widths, for a cell that draws more than its text, such as a glyph beside a name.
  */
 /**
  * The rows whose any column value contains `query` (case-insensitive), sorted by the
@@ -98,6 +100,26 @@ export function trackFloor(widths: readonly string[]): number;
  */
 export function fitColumns<T extends Column<any>>(columns: readonly T[], width: number): T[];
 /**
+ * The pieces a line of text may break into, a subset of the browser's break opportunities, so
+ * the widest piece is never narrower than the browser needs.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function textTokens(text: string): string[];
+/**
+ * Each column's CSS grid track, measured from its text for `fit` columns (DataTable's
+ * no-truncation mode), and declared for the rest. The floor is the widest unbreakable piece
+ * across every row, the header (with the sort arrow when sortable) and any subtitle, so no
+ * word is ever cut; end-aligned columns measure each digit as `0`, as tabular figures draw.
+ * Without a measurer every declared width stands.
+ * @template T
+ * @param {readonly Column<T>[]} columns
+ * @param {readonly T[]} rows
+ * @param {TextMeasure | null | undefined} measure
+ * @returns {string[]}
+ */
+export function textTracks<T>(columns: readonly Column<T>[], rows: readonly T[], measure: TextMeasure | null | undefined): string[];
+/**
  * One column. `value` drives filtering, sorting and the default cell.
  */
 export type Column<T> = {
@@ -124,6 +146,14 @@ export type Column<T> = {
      * A second, quieter line under the cell, for the rows that have one. Filtered on, never sorted on.
      */
     subtitle?: (row: T) => string | null | undefined;
+    /**
+     * Provisional (Cast legibility). Only in a `truncate={false}` table: the track is measured from the column's text. `content` gives `minmax(widest word, widest whole value)`; `fill` gives `minmax(the larger of the widest word and the declared px minimum, 1fr)`. Without it the declared `width` stands.
+     */
+    fit?: "content" | "fill";
+    /**
+     * Provisional (Cast legibility). Px added to a `fit` column's measured widths, for a cell that draws more than its text, such as a glyph beside a name.
+     */
+    fitInset?: number;
 };
 export type TableItem<T> = {
     kind: "group";
@@ -133,4 +163,12 @@ export type TableItem<T> = {
 } | {
     kind: "row";
     row: T;
+};
+/**
+ * Text metrics for `textTracks`: a px width for a string in the cell, header or subtitle
+ * font, and the inline padding (both sides) a cell adds. Letter-spacing is assumed 0.
+ */
+export type TextMeasure = {
+    width: (text: string, font: "cell" | "header" | "subtitle") => number;
+    padding?: number;
 };

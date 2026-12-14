@@ -15,6 +15,8 @@
  * @property {boolean} [sortable] False turns sorting off for this column. Sortable by default.
  * @property {number} [priority] Positive values allow the column to drop when its tracks do not fit, highest first. Omitted or zero columns always stay; dropped values remain searchable and sortable.
  * @property {(row: T) => string | null | undefined} [subtitle] A second, quieter line under the cell, for the rows that have one. Filtered on, never sorted on.
+ * @property {'content' | 'fill'} [fit] Provisional (Cast legibility). Only in a `truncate={false}` table: the track is measured from the column's text. `content` gives `minmax(widest word, widest whole value)`; `fill` gives `minmax(the larger of the widest word and the declared px minimum, 1fr)`. Without it the declared `width` stands.
+ * @property {number} [fitInset] Provisional (Cast legibility). Px added to a `fit` column's measured widths, for a cell that draws more than its text, such as a glyph beside a name.
  */
 
 /**
@@ -168,4 +170,65 @@ export function fitColumns(columns, width) {
     shown.delete(col)
   }
   return columns.filter((col) => shown.has(col))
+}
+
+/**
+ * Text metrics for `textTracks`: a px width for a string in the cell, header or subtitle
+ * font, and the inline padding (both sides) a cell adds. Letter-spacing is assumed 0.
+ * @typedef {Object} TextMeasure
+ * @property {(text: string, font: 'cell' | 'header' | 'subtitle') => number} width
+ * @property {number} [padding]
+ */
+
+// Breaking whitespace only: space, tab, the line breaks and U+2000-U+200A except U+2007.
+// U+00A0, U+202F and U+2007 never split, as the browser keeps them unbroken.
+const BREAKING_SPACE = /[ \t\n\r\f\u2028\u2029\u2000-\u2006\u2008-\u200A]+/
+// After a hyphen (or U+2010) only when a letter follows: "Easy-going" breaks, "30-40" never does.
+const HYPHEN_BREAK = /(?<=[-\u2010])(?=\p{L})/u
+
+/**
+ * The pieces a line of text may break into, a subset of the browser's break opportunities, so
+ * the widest piece is never narrower than the browser needs.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function textTokens(text) {
+  return String(text).split(BREAKING_SPACE).flatMap((word) => (word ? word.split(HYPHEN_BREAK) : []))
+}
+
+/**
+ * Each column's CSS grid track, measured from its text for `fit` columns (DataTable's
+ * no-truncation mode), and declared for the rest. The floor is the widest unbreakable piece
+ * across every row, the header (with the sort arrow when sortable) and any subtitle, so no
+ * word is ever cut; end-aligned columns measure each digit as `0`, as tabular figures draw.
+ * Without a measurer every declared width stands.
+ * @template T
+ * @param {readonly Column<T>[]} columns
+ * @param {readonly T[]} rows
+ * @param {TextMeasure | null | undefined} measure
+ * @returns {string[]}
+ */
+export function textTracks(columns, rows, measure) {
+  if (!measure) return columns.map((col) => col.width)
+  const padding = Number.isFinite(measure.padding) ? Number(measure.padding) : 0
+  return columns.map((col) => {
+    if (!col.fit) return col.width
+    let floor = 0
+    let content = 0
+    /** @param {unknown} raw @param {'cell' | 'header' | 'subtitle'} font */
+    const take = (raw, font) => {
+      if (raw === null || raw === undefined || raw === '') return
+      const text = col.align === 'end' && font === 'cell' ? String(raw).replace(/[0-9]/g, '0') : String(raw)
+      for (const token of textTokens(text)) floor = Math.max(floor, measure.width(token, font))
+      content = Math.max(content, measure.width(text, font))
+    }
+    take(col.sortable === false ? col.label : `${col.label} ▾`, 'header')
+    for (const row of rows) {
+      take(col.value(row), 'cell')
+      if (col.subtitle) take(col.subtitle(row), 'subtitle')
+    }
+    const px = (/** @type {number} */ w) => Math.ceil(w + padding + (col.fitInset ?? 0)) + 1
+    if (col.fit === 'fill') return `minmax(${Math.max(px(floor), trackFloor([col.width]))}px, 1fr)`
+    return `minmax(${px(floor)}px, ${px(Math.max(floor, content))}px)`
+  })
 }

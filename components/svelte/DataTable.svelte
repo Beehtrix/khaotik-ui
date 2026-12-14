@@ -19,7 +19,7 @@
   import { MediaQuery } from 'svelte/reactivity'
   import Button from './Button.svelte'
   import Icon from './Icon.svelte'
-  import { fitColumns, flattenGroups, itemOffsets, offsetWindow, rowWindow, trackFloor, visibleRows } from './lib/table.js'
+  import { fitColumns, flattenGroups, itemOffsets, offsetWindow, rowWindow, textTracks, trackFloor, visibleRows } from './lib/table.js'
 
   /**
    * @typedef {import('./lib/table.js').Column<any> & { cell?: import('svelte').Snippet<[any]> }} TableColumn
@@ -51,6 +51,8 @@
    * @property {() => void} [onretry] Try again after a failed read. Absent, the failure shows no button.
    * @property {string} [loadingLabel] What a table still reading says.
    * @property {readonly any[]} [pinned] Rows pinned above the header, set off by a hairline: never sorted, filtered or counted with the body. They take the same columns, and the keyboard walks into them from the first row.
+   * @property {boolean} [truncate] Provisional (Cast legibility). `false` never cuts text: cells, headers and subtitles wrap at word boundaries (never inside a word), rows grow to fit and are measured, and each `fit` column's track is measured from its text so its floor is its widest word. Floors are measured with a canvas from the table's computed fonts (letter-spacing assumed 0) when `measureRows` or the columns change; never on scroll, sort, filter, selection, focus or `current`. The fonts are read once, when the table enters this mode, and a web font that loads later is not re-measured: a host loading one must load it before mounting the table. Without a canvas (SSR) the declared widths stand. Columns then drop by `priority` against the body's own width, and below the floor the body scrolls sideways. Default `true`, the legacy ellipsis.
+   * @property {readonly any[]} [measureRows] Provisional (Cast legibility). The rows `fit` floors are measured over in a `truncate={false}` table; pass the whole unfiltered set so filtering never moves a column. Defaults to `rows` plus `pinned`.
    * @property {string} [uiId] The `data-ui-id` prefix (audit §3.14).
    */
 
@@ -81,6 +83,8 @@
     status = { kind: 'loaded' },
     onretry = undefined,
     loadingLabel = 'Reading…',
+    truncate = true,
+    measureRows = undefined,
     uiId = 'table',
   } = $props()
 
@@ -93,7 +97,27 @@
   const coarse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? new MediaQuery('(pointer: coarse)', false) : { current: false }
   const effectiveRowHeight = $derived(coarse.current ? Math.max(32, rowHeight) : rowHeight)
   let width = $state(0)
-  const fitted = $derived(fitColumns(columns, width))
+  /** The body scroller's width, which excludes a classic scrollbar: what no-truncation columns fit. */
+  let bodyWidth = $state(0)
+  /** No-truncation mode's text metrics, or null (legacy mode, or no canvas). */
+  let measurer = $state.raw(/** @type {import('./lib/table.js').TextMeasure | null} */ (null))
+  /** @type {HTMLElement | undefined} */
+  let probe = $state()
+  const measureSource = $derived(measureRows ?? [...pinned, ...rows])
+  /** The last measure's inputs and result: a prop re-sent with the same values never re-measures. */
+  let lastMeasure = { columns: /** @type {unknown} */ (null), source: /** @type {unknown} */ (null), measurer: /** @type {unknown} */ (null), out: /** @type {string[] | null} */ (null) }
+  const measuredWidths = $derived.by(() => {
+    const source = measureSource
+    const using = measurer
+    if (!using) return null
+    const last = lastMeasure
+    if (last.columns === columns && last.source === source && last.measurer === using) return last.out
+    const out = textTracks(columns, source, using)
+    lastMeasure = { columns, source, measurer: using, out }
+    return out
+  })
+  const sized = $derived(measuredWidths ? columns.map((col, i) => ({ ...col, width: measuredWidths[i] ?? col.width })) : columns)
+  const fitted = $derived(fitColumns(sized, truncate ? width : bodyWidth))
   let scrollTop = $state(0)
   let measured = $state(0)
   /** @type {HTMLDivElement | undefined} */
@@ -119,7 +143,7 @@
   /** @param {number} i */
   const itemKey = (i) => keys[i] ?? ''
   /** A column with a subtitle makes rows differ in height, so they are measured as wrapped rows are. */
-  const variableRows = $derived(wrap || columns.some((c) => c.subtitle))
+  const variableRows = $derived(wrap || !truncate || columns.some((c) => c.subtitle))
   const offsets = $derived(variableRows ? itemOffsets(items.length, (i) => heights.get(itemKey(i)), effectiveRowHeight) : null)
   const win = $derived(offsets ? offsetWindow(offsets, scrollTop, height, overscan) : rowWindow(scrollTop, height, effectiveRowHeight, items.length, overscan))
   /** Item `i`'s top edge in px. @param {number} i */
@@ -154,6 +178,54 @@
     effectiveRowHeight; tracks; width
     heights = new Map()
   })
+  /**
+   * A canvas measurer over the probe's computed cell, header and subtitle fonts, caching each
+   * width by font and text. Null without a 2D canvas (SSR, or jsdom without a stub).
+   * @param {HTMLElement} node
+   */
+  function createMeasurer(node) {
+    const ctx = node.ownerDocument.createElement('canvas').getContext?.('2d')
+    if (!ctx) return null
+    const view = node.ownerDocument.defaultView
+    /** @param {string} selector */
+    const style = (selector) => {
+      const el = node.querySelector(selector)
+      return el && view ? view.getComputedStyle(el) : null
+    }
+    /** @param {CSSStyleDeclaration | null} s */
+    const font = (s) => (s ? [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].filter(Boolean).join(' ') : '')
+    const cell = style('.table__cell')
+    const fonts = { cell: font(cell), header: font(style('.table__header')), subtitle: font(style('.table__subtitle')) }
+    /** @type {Map<string, number>} */
+    const cache = new Map()
+    return {
+      // Unparseable padding (jsdom resolves no custom properties) counts as 0.
+      padding: (parseFloat(cell?.paddingLeft ?? '') || 0) + (parseFloat(cell?.paddingRight ?? '') || 0),
+      /** @param {string} text @param {'cell' | 'header' | 'subtitle'} kind */
+      width(text, kind) {
+        const key = `${fonts[kind]}\u0000${text}`
+        let w = cache.get(key)
+        if (w === undefined) {
+          ctx.font = fonts[kind]
+          w = ctx.measureText(text).width
+          cache.set(key, w)
+        }
+        return w
+      },
+    }
+  }
+
+  /** Derived, so a re-sent `truncate` with the same value never rebuilds the measurer. */
+  const measuring = $derived(!truncate)
+  $effect(() => {
+    if (!measuring || !probe) {
+      measurer = null
+      return
+    }
+    const node = probe
+    measurer = untrack(() => createMeasurer(node))
+  })
+
   /** @type {HTMLElement | undefined} */
   let head = $state()
   /** @type {HTMLElement | undefined} */
@@ -399,6 +471,7 @@
   class="table"
   class:table--wrap={wrap}
   class:table--measured={variableRows}
+  class:table--no-truncate={!truncate}
   role="grid"
   aria-label={label}
   aria-rowcount={pinned.length + items.length + 1}
@@ -422,6 +495,12 @@
     })
   }}
   onkeydown={key}>
+  {#if !truncate}
+    <!-- The fonts the floors are measured in, read once from the real cell, header and subtitle rules. -->
+    <div class="table__probe" aria-hidden="true" inert bind:this={probe}>
+      <span class="table__header">M</span><span class="table__cell">M</span><span class="table__subtitle">M</span>
+    </div>
+  {/if}
   {#if pinned.length}
     <div class="table__pinned" role="rowgroup" bind:this={pinnedRows}>
       {#each pinned as row, k (rowKey(row))}
@@ -472,6 +551,7 @@
     tabindex="-1"
     bind:this={scroller}
     bind:clientHeight={measured}
+    bind:clientWidth={bodyWidth}
     style:height={viewportHeight > 0 ? `${viewportHeight}px` : undefined}
     onscroll={(e) => {
       scrollTop = e.currentTarget.scrollTop
@@ -612,6 +692,34 @@
   .table--wrap .table__cell {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* No-truncation mode (Cast legibility): text wraps at spaces and after a hyphen, never inside a
+     word and never under an ellipsis, because each fit column is floored at its widest word.
+     Rows grow and are top-aligned. Placed after `.table--wrap`, so it wins when both are set. */
+  .table--no-truncate .table__row {
+    height: auto;
+    min-height: var(--table-row);
+    align-items: start;
+  }
+  .table--no-truncate .table__head .table__row {
+    align-items: center;
+  }
+  .table--no-truncate .table__header,
+  .table--no-truncate .table__cell,
+  .table--no-truncate .table__subtitle {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .table__probe {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
   }
   .table__cell:has(:global(button)) {
     position: relative;

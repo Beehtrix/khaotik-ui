@@ -7,6 +7,13 @@ import * as table from '@khaos-machine/khaotik-ui/components/svelte/lib/table.js
 import { createRawSnippet } from 'svelte'
 import tableSource from '@khaos-machine/khaotik-ui/components/svelte/DataTable.svelte?raw'
 
+// Cast legibility K1 (§3.4, M2): `textTracks` is counted above the measure cache, so a
+// recompute shows up as a call whatever the cache holds. The wrapper passes through.
+vi.mock('@khaos-machine/khaotik-ui/components/svelte/lib/table.js', async (importOriginal) => {
+  const mod = await importOriginal()
+  return { ...mod, textTracks: vi.fn(mod.textTracks) }
+})
+
 // DataTable (data-layer plan K5, its named failing check; audit §2 item 2, §3.1
 // principle 5, §3.16, §4.1). Review rendered 1,912 rows and 151,287px of DOM. A table
 // renders the rows that fit its viewport plus an overscan on each side, and keeps
@@ -526,7 +533,7 @@ describe('text/control cell padding (#175)', () => {
     for (const [, selector] of paddingRules) {
       expect(selector.trim()).toMatch(/\.table__cell:not\(:has\(:global\(button\)\)\)/)
     }
-    expect(tableSource).toContain('wrap || columns.some((c) => c.subtitle)')
+    expect(tableSource).toContain('wrap || !truncate || columns.some((c) => c.subtitle)')
   })
 
   it('retains measured text padding and horizontal inset as positive controls', () => {
@@ -627,5 +634,173 @@ describe('narrower than its columns', () => {
     body.scrollLeft = 40
     await fireEvent.scroll(body)
     expect(head.scrollLeft).toBe(40)
+  })
+})
+
+// Cast legibility K1: the no-truncation mode (khaotik-ui plan 2026-12-13, §3.1-§3.4). A canvas
+// stub stands in for text metrics (jsdom has none): each character is `per` px wide.
+function stubCanvas(per = 7) {
+  const state = { per, fonts: /** @type {string[]} */ ([]) }
+  const ctx = {
+    font: '',
+    measureText(/** @type {string} */ text) {
+      state.fonts.push(ctx.font)
+      return { width: [...text].length * state.per }
+    },
+  }
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => /** @type {any} */ (ctx))
+  return { state, restore: () => spy.mockRestore() }
+}
+const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+const tracksOf = () => screen.getByRole('grid').style.getPropertyValue('--table-cols')
+
+describe('no-truncation mode (Cast legibility K1)', () => {
+  const nameColumn = { key: 'name', label: 'Name', width: '120px', fit: /** @type {const} */ ('content'), value: (/** @type {any} */ r) => r.name }
+
+  it('no-truncation mode floors a fit column at its widest word across all rows, not the window', async () => {
+    const canvas = stubCanvas()
+    try {
+      const rows = Array.from({ length: 1000 }, (_, i) => ({ id: `r${i}`, name: i === 900 ? 'Zubenelgenubi' : `Row ${i}` }))
+      const { container } = render(DataTable, { props: { rows, columns: [nameColumn], rowKey: (r) => r.id, label: 'Long', viewportHeight: 240, overscan: 0, truncate: false } })
+      // 13 characters × 7px, plus 0 padding (jsdom resolves no --spacing-xs), ceiled, plus 1.
+      await waitFor(() => expect(tracksOf()).toMatch(/^minmax\(92px, /))
+      expect(container.textContent).not.toContain('Zubenelgenubi')
+      const grid = screen.getByRole('grid')
+      expect(grid).toHaveClass('table--no-truncate')
+      expect(grid).not.toHaveClass('table--wrap')
+    } finally {
+      canvas.restore()
+    }
+  })
+
+  it('no-truncation selectors clip nothing and never break inside a word; anywhere stays under table--wrap', () => {
+    const style = tableSource.split('<style>')[1].split('</style>')[0]
+    const rules = [...style.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }))
+    const untruncated = rules.filter((r) => r.selector.includes('.table--no-truncate')).map((r) => r.body).join('\n')
+    expect(untruncated).toMatch(/text-overflow:\s*clip/)
+    expect(untruncated).toMatch(/overflow-wrap:\s*normal/)
+    expect(untruncated).toMatch(/white-space:\s*normal/)
+    expect(untruncated).toMatch(/overflow:\s*visible/)
+    const anywhere = rules.filter((r) => /overflow-wrap:\s*anywhere/.test(r.body))
+    expect(anywhere.length).toBeGreaterThan(0)
+    for (const rule of anywhere) expect(rule.selector).toContain('.table--wrap')
+  })
+
+  it('without a canvas the declared widths stand and nothing throws', () => {
+    render(DataTable, { props: { rows: [{ id: 'a', name: 'Zubenelgenubi' }], columns: [nameColumn], rowKey: (r) => r.id, label: 'No canvas', truncate: false } })
+    expect(tracksOf()).toBe('120px')
+    expect(screen.getByRole('grid')).toHaveClass('table--no-truncate')
+  })
+
+  it('the default path keeps its tracks and class list, and never measures', () => {
+    vi.mocked(table.textTracks).mockClear()
+    const canvas = stubCanvas()
+    try {
+      render(DataTable, { props: base })
+      const grid = screen.getByRole('grid')
+      expect(tracksOf()).toBe('minmax(120px, 1fr) 120px 56px')
+      expect([...grid.classList].filter((c) => !c.startsWith('svelte-'))).toEqual(['table'])
+      expect(table.textTracks).not.toHaveBeenCalled()
+    } finally {
+      canvas.restore()
+    }
+  })
+
+  it('re-measures on none of scroll, selection, focus, current, filter or a rows change under unchanged measureRows', async () => {
+    const canvas = stubCanvas()
+    try {
+      const all = Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, name: i === 250 ? 'Zubenelgenubi' : `Row ${i}` }))
+      const { container, rerender } = render(DataTable, { props: { rows: all, measureRows: all, columns: [nameColumn], rowKey: (r) => r.id, label: 'Gates', viewportHeight: 240, overscan: 0, truncate: false } })
+      await waitFor(() => expect(tracksOf()).toMatch(/^minmax\(92px, /))
+      await frame()
+      const calls = vi.mocked(table.textTracks).mock.calls.length
+      const before = tracksOf()
+      const body = container.querySelector('[data-body]')
+      body.scrollTop = 4000
+      await fireEvent.scroll(body)
+      await rerender({ selected: 'r5' })
+      await rerender({ current: 'r200' })
+      container.querySelector('[data-item]')?.focus()
+      await rerender({ filter: 'Row 1' })
+      await rerender({ filter: '', rows: all.slice(0, 40) })
+      await frame()
+      expect(vi.mocked(table.textTracks).mock.calls.length).toBe(calls)
+      expect(tracksOf()).toBe(before)
+    } finally {
+      canvas.restore()
+    }
+  })
+
+  it('fits columns over the scroller width, not the grid width', () => {
+    expect(tableSource).toMatch(/bind:clientWidth=\{bodyWidth\}/)
+  })
+})
+
+describe('textTracks and textTokens (Cast legibility K1, §3.1)', () => {
+  /** @param {Record<string, number>} [per] */
+  const measurer = (per = { cell: 7, header: 6, subtitle: 5 }, padding = 0) => ({ width: (/** @type {string} */ text, /** @type {'cell'|'header'|'subtitle'} */ kind) => [...text].length * per[kind], padding })
+  const col = (/** @type {any} */ extra) => ({ key: 'k', label: 'K', width: '40px', sortable: false, value: (/** @type {any} */ r) => r.v, ...extra })
+
+  it('splits after a hyphen only before a letter, and never on NBSP, U+202F or U+2007', () => {
+    expect(table.textTokens('Easy-going 30-40 a b c d 1 2 x‐y')).toEqual(['Easy-', 'going', '30-40', 'a b', 'c d', '1 2', 'x‐', 'y'])
+  })
+
+  it('collapses whitespace runs, line breaks and U+2000-U+200A', () => {
+    expect(table.textTokens('  a \t\n b c d  ')).toEqual(['a', 'b', 'c', 'd'])
+    expect(table.textTokens('')).toEqual([])
+  })
+
+  it('floors at the widest token and stretches to the widest whole value for content columns', () => {
+    const rows = [{ v: 'Easy-going voice' }, { v: null }, { v: '' }, { v: 42 }, {}]
+    // Tokens: Easy- (5), going (5), voice (5), 42 (2) → 35 + 1; whole: 16 chars → 112 + 1.
+    expect(table.textTracks([col({ fit: 'content' })], rows, measurer())).toEqual(['minmax(36px, 113px)'])
+  })
+
+  it('measures end-aligned columns with every digit as 0, as tabular figures render', () => {
+    const narrowOnes = { width: (/** @type {string} */ text) => [...text].reduce((w, c) => w + (c === '1' ? 3 : 7), 0), padding: 0 }
+    expect(table.textTracks([col({ fit: 'content', align: 'end' })], [{ v: 1111 }], narrowOnes)).toEqual(['minmax(29px, 29px)'])
+    expect(table.textTracks([col({ fit: 'content' })], [{ v: 1111 }], narrowOnes)).toEqual(['minmax(13px, 13px)'])
+  })
+
+  it('adds the sort arrow to a sortable header, and measures headers in the header font', () => {
+    // "Lines ▾" in the 6px header font is 42; the value "8" is 7.
+    expect(table.textTracks([col({ label: 'Lines', sortable: undefined, fit: 'content' })], [{ v: '8' }], measurer())).toEqual(['minmax(31px, 43px)'])
+    expect(table.textTracks([col({ label: 'Lines', fit: 'content' })], [{ v: '8' }], measurer())).toEqual(['minmax(31px, 31px)'])
+  })
+
+  it('measures subtitles in the caption font', () => {
+    const c = col({ fit: 'content', subtitle: (/** @type {any} */ r) => r.s })
+    // "description" is 11 characters: 55 in the 5px caption font, never 77.
+    expect(table.textTracks([c], [{ v: 'A', s: 'Action and description' }], measurer())).toEqual(['minmax(56px, 111px)'])
+  })
+
+  it('adds the padding and fitInset, ceiled, plus one', () => {
+    expect(table.textTracks([col({ fit: 'content', fitInset: 20.2 })], [{ v: 'abc' }], measurer(undefined, 8.5))).toEqual(['minmax(51px, 51px)'])
+  })
+
+  it('keeps the declared minimum of a fill column, as a px literal trackFloor reads', () => {
+    const fill = col({ fit: 'fill', width: 'minmax(120px, 1fr)' })
+    expect(table.textTracks([fill], [{ v: 'short' }], measurer())).toEqual(['minmax(120px, 1fr)'])
+    const tracks = table.textTracks([fill], [{ v: 'Zubenelgenubi-Extraordinaire-Longest' }], measurer())
+    // The widest token, "Extraordinaire-", is 105 + 1: under the declared 120, which stands.
+    expect(tracks).toEqual(['minmax(120px, 1fr)'])
+    const wide = table.textTracks([fill], [{ v: 'Supercalifragilisticexpialidocious' }], measurer())
+    expect(wide).toEqual(['minmax(239px, 1fr)'])
+    expect(trackFloor(wide)).toBe(239)
+  })
+
+  it('leaves columns without fit at their declared width, and declares every width with no measurer', () => {
+    const cols = [col({ width: '32px' }), col({ key: 'b', fit: 'content', width: 'minmax(60px, 1fr)' })]
+    expect(table.textTracks(cols, [{ v: 'abc' }], measurer())[0]).toBe('32px')
+    expect(table.textTracks(cols, [{ v: 'abc' }], null)).toEqual(['32px', 'minmax(60px, 1fr)'])
+  })
+
+  it('fitColumns drops by priority over measured tracks at stepped widths', () => {
+    const cols = [col({ key: 'name', fit: 'fill', width: 'minmax(100px, 1fr)' }), col({ key: 'lines', fit: 'content', priority: 1 }), col({ key: 'scenes', fit: 'content', priority: 2 })]
+    const measured = table.textTracks(cols, [{ v: 'abcdefghij' }], measurer()).map((width, i) => ({ ...cols[i], width }))
+    // name 100, lines 71, scenes 71.
+    expect(table.fitColumns(measured, 242).map((c) => c.key)).toEqual(['name', 'lines', 'scenes'])
+    expect(table.fitColumns(measured, 241).map((c) => c.key)).toEqual(['name', 'lines'])
+    expect(table.fitColumns(measured, 170).map((c) => c.key)).toEqual(['name'])
   })
 })

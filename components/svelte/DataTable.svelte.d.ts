@@ -118,6 +118,14 @@ declare const DataTable: import("svelte").Component<{
      */
     pinned?: readonly any[];
     /**
+     * Provisional (Cast legibility). `false` never cuts text: cells, headers and subtitles wrap at word boundaries (never inside a word), rows grow to fit and are measured, and each `fit` column's track is measured from its text so its floor is its widest word. Floors are measured with a canvas from the table's computed fonts (letter-spacing assumed 0) when `measureRows` or the columns change; never on scroll, sort, filter, selection, focus or `current`. The fonts are read once, when the table enters this mode, and a web font that loads later is not re-measured: a host loading one must load it before mounting the table. Without a canvas (SSR) the declared widths stand. Columns then drop by `priority` against the body's own width, and below the floor the body scrolls sideways. Default `true`, the legacy ellipsis.
+     */
+    truncate?: boolean;
+    /**
+     * Provisional (Cast legibility). The rows `fit` floors are measured over in a `truncate={false}` table; pass the whole unfiltered set so filtering never moves a column. Defaults to `rows` plus `pinned`.
+     */
+    measureRows?: readonly any[];
+    /**
      * The `data-ui-id` prefix (audit §3.14).
      */
     uiId?: string;
@@ -236,6 +244,14 @@ type Props = {
      * Rows pinned above the header, set off by a hairline: never sorted, filtered or counted with the body. They take the same columns, and the keyboard walks into them from the first row.
      */
     pinned?: readonly any[];
+    /**
+     * Provisional (Cast legibility). `false` never cuts text: cells, headers and subtitles wrap at word boundaries (never inside a word), rows grow to fit and are measured, and each `fit` column's track is measured from its text so its floor is its widest word. Floors are measured with a canvas from the table's computed fonts (letter-spacing assumed 0) when `measureRows` or the columns change; never on scroll, sort, filter, selection, focus or `current`. The fonts are read once, when the table enters this mode, and a web font that loads later is not re-measured: a host loading one must load it before mounting the table. Without a canvas (SSR) the declared widths stand. Columns then drop by `priority` against the body's own width, and below the floor the body scrolls sideways. Default `true`, the legacy ellipsis.
+     */
+    truncate?: boolean;
+    /**
+     * Provisional (Cast legibility). The rows `fit` floors are measured over in a `truncate={false}` table; pass the whole unfiltered set so filtering never moves a column. Defaults to `rows` plus `pinned`.
+     */
+    measureRows?: readonly any[];
     /**
      * The `data-ui-id` prefix (audit §3.14).
      */

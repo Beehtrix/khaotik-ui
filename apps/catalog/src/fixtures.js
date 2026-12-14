@@ -3824,6 +3824,9 @@ export const fixtures = [
       // ILLUSTRATIVE (D62/D74): captured lines, with a host-pending mark and an optional Scene column; no read or playback is performed.
       { label: 'Pending row, Space callback and optional Scene', props: { rows: dialoguesData, columns: dialogueColumns.map((c) => ({ ...c, ...(c.key === 'scene' ? { priority: 1 } : {}) })), rowKey: (d) => d.element_id, label: 'Lines with optional Scene', selected: dialoguesData[0]?.element_id ?? '', busy: (d) => d.element_id === dialoguesData[0]?.element_id, onspace: () => {}, viewportHeight: 480 } },
       { label: 'Empty', props: { rows: [], columns: dialogueColumns, label: 'Objects', empty: 'No objects in this story.', viewportHeight: 120 } },
+      // Cast legibility K1 (provisional): captured lines, nothing cut. Character and Scene fit their
+      // text (floored at the widest word over every line); Line fills, wrapping at word boundaries.
+      { label: 'No truncation, measured columns (captured)', props: { rows: dialoguesData, columns: [{ ...dialogueColumns[0], fit: 'content' }, { ...dialogueColumns[1], fit: 'fill' }, { ...dialogueColumns[2], fit: 'content', priority: 1 }], rowKey: (d) => d.element_id, label: 'Lines, never truncated', truncate: false, viewportHeight: 480 } },
     ],
   },
   {
