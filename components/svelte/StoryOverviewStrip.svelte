@@ -18,6 +18,7 @@
    * @property {{ verdict: 'recommend' | 'consider' | 'pass' } | { kind: 'reading' } | { kind: 'failed' } | null} [coverage] Coverage's verdict once it is read. `{ kind: 'reading' }` while the host reads it and `{ kind: 'failed' }` when the read failed, each drawn as that state (#101); null when there is no coverage, drawn as "Not made".
    * @property {StatusBudget | null} [budget] The story budget, as the status bar takes it.
    * @property {number} [review] How many things need review; 0 draws no review figure.
+   * @property {string} [reviewLabel] Default `'Needs review'`. The review figure's label; its name is `{reviewLabel}: {review}`.
    * @property {{ label: string, icon?: string } | null} [next] The next step, drawn first as the primary action; null draws none.
    * @property {() => void} [oncoverage] Opens coverage.
    * @property {() => void} [onbudget] Opens the story's budget, to set or change it.
@@ -30,6 +31,7 @@
     coverage = null,
     budget = null,
     review = 0,
+    reviewLabel = 'Needs review',
     next = null,
     oncoverage = undefined,
     onbudget = undefined,
@@ -87,10 +89,10 @@
     {/if}
     {#if review > 0}
       {@render figure(
-        `Needs review: ${review}`,
+        `${reviewLabel}: ${review}`,
         onreview,
         false,
-        { value: review, label: 'Needs review', icon: 'list-checks', tone: 'warning' },
+        { value: review, label: reviewLabel, icon: 'list-checks', tone: 'warning' },
       )}
     {/if}
   </div>

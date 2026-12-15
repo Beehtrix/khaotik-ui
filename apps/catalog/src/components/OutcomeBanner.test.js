@@ -96,7 +96,7 @@ describe('OutcomeBanner dismissal', () => {
 })
 
 // KP11 (#194): an outcome may carry the host's next step — Resume, Try again — as an
-// `actions` snippet of the host's own kit Buttons. The banner stays binary: actions add no
+// `actions` snippet of the host's own kit Buttons. Actions add no
 // tone, and an outcome without them renders exactly as before.
 describe('OutcomeBanner actions', () => {
   const tryAgain = createRawSnippet(() => ({ render: () => '<button type="button">Try again</button>' }))
@@ -144,5 +144,36 @@ describe('nothing in the styles can clip the engine message', () => {
     expect(detailRule).not.toMatch(/text-overflow/)
     expect(detailRule).not.toMatch(/line-clamp/)
     expect(detailRule).not.toMatch(/white-space:\s*nowrap/)
+  })
+})
+
+// A calm notice that is neither done nor failed (K: "the goal is to inspire not scare or
+// intimidate creatives"). Polite, never an alert, and drawn in no warning or error colour.
+describe('OutcomeBanner info tone', () => {
+  it('is announced politely, never as an alert', () => {
+    const { container } = render(OutcomeBanner, { props: { tone: 'info', title: 'Voices are still being cast' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Voices are still being cast')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(container.querySelector('.outcome').dataset.tone).toBe('info')
+  })
+
+  it('draws the info icon, not the success or failure icon', () => {
+    const { container } = render(OutcomeBanner, { props: { tone: 'info', title: 'Note' } })
+    const icon = container.querySelector('.outcome__icon i, .outcome__icon [class*="ph-"]')
+    expect(icon?.className).toMatch(/\bph-info\b/)
+  })
+
+  it('uses no warning or danger colour (source read; jsdom resolves no CSS)', () => {
+    const source = readFileSync(
+      join(import.meta.dirname, '../../../..', 'components/svelte/OutcomeBanner.svelte'),
+      'utf8',
+    )
+    const styles = (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '').replace(/\/\*[\s\S]*?\*\//g, '')
+    const infoRules = [...styles.matchAll(/([^{}]*data-tone='info'[^{}]*)\{([^}]*)\}/g)].map((m) => m[2])
+    expect(infoRules.length).toBeGreaterThan(0)
+    for (const body of infoRules) {
+      expect(body).toMatch(/--tone-neutral/)
+      expect(body).not.toMatch(/--tone-(danger|warning|success)/)
+    }
   })
 })

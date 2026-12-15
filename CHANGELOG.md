@@ -18,6 +18,17 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.231.0] — Unreleased
+
+### Added
+
+- `TransportStrip` takes `reasonVisible` (default `true`): when `false`, `disabledReason` stays the Play button's
+  accessible description only, with no visible line. A host no longer needs to hide `.transport-strip__reason`.
+- `OutcomeBanner` takes `tone: 'info'`, a calm notice that is neither done nor failed: `role="status"`, never
+  `alert`, the info icon, and the neutral tone, never a warning or error colour.
+- `StoryOverviewStrip` takes `reviewLabel` (default "Needs review"), the review figure's label; its accessible name
+  is `{reviewLabel}: {review}`.
+
 ## [0.230.0] — Unreleased
 
 ### Added

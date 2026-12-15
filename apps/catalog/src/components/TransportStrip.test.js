@@ -167,3 +167,25 @@ describe('TransportStrip (#188)', () => {
     expect(source).not.toMatch(/variant=["']primary/)
   })
 })
+
+// A host that already explains the unavailable state elsewhere keeps the reason as the Play
+// button's description only, with no second visible line (khaos-alpine).
+describe('TransportStrip reasonVisible', () => {
+  const reason = 'No line has a chosen take yet. Choose a take to play the story.'
+
+  it('keeps the reason as the button description, with no visible line, when false', () => {
+    const { container } = render(TransportStrip, { props: { ...host, disabledReason: reason, reasonVisible: false } })
+    const button = screen.getByRole('button', { name: host.playName })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription(reason)
+    expect(container.querySelector('.transport-strip__reason')).toBeNull()
+    const note = container.querySelector(`#${CSS.escape(button.getAttribute('aria-describedby') ?? '')}`)
+    expect(note?.textContent).toBe(reason)
+    expect(note?.classList.contains('visually-hidden')).toBe(true)
+  })
+
+  it('draws the visible line by default, as before', () => {
+    const { container } = render(TransportStrip, { props: { ...host, disabledReason: reason } })
+    expect(container.querySelector('.transport-strip__reason')?.textContent).toBe(reason)
+  })
+})

@@ -23,6 +23,10 @@ declare const StoryOverviewStrip: import("svelte").Component<{
      */
     review?: number;
     /**
+     * Default `'Needs review'`. The review figure's label; its name is `{reviewLabel}: {review}`.
+     */
+    reviewLabel?: string;
+    /**
      * The next step, drawn first as the primary action; null draws none.
      */
     next?: {
@@ -65,6 +69,10 @@ type Props = {
      * How many things need review; 0 draws no review figure.
      */
     review?: number;
+    /**
+     * Default `'Needs review'`. The review figure's label; its name is `{reviewLabel}: {review}`.
+     */
+    reviewLabel?: string;
     /**
      * The next step, drawn first as the primary action; null draws none.
      */

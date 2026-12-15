@@ -41,9 +41,13 @@ declare const TransportStrip: import("svelte").Component<{
      */
     status?: string;
     /**
-     * Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this visible line explains why.
+     * Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this line explains why.
      */
     disabledReason?: string;
+    /**
+     * Default `true`. When `false`, `disabledReason` stays the button's accessible description only, with no visible line, for a host that explains the unavailable state elsewhere.
+     */
+    reasonVisible?: boolean;
     /**
      * Default `''`. A provenance caption under the strip, e.g. "Voices are AI-generated." Absent draws nothing.
      */
@@ -95,9 +99,13 @@ type Props = {
      */
     status?: string;
     /**
-     * Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this visible line explains why.
+     * Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this line explains why.
      */
     disabledReason?: string;
+    /**
+     * Default `true`. When `false`, `disabledReason` stays the button's accessible description only, with no visible line, for a host that explains the unavailable state elsewhere.
+     */
+    reasonVisible?: boolean;
     /**
      * Default `''`. A provenance caption under the strip, e.g. "Voices are AI-generated." Absent draws nothing.
      */

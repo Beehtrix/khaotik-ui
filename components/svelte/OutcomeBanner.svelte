@@ -12,18 +12,20 @@
   // behaviour here to get wrong — it is a labelled region with a dismiss button.
   //
   // `actions` carries the host's next step (Resume, Try again) as its own kit
-  // Buttons, under the message (KP11, #194). The banner stays binary: an action
-  // is not a third tone, and a notice that is neither done nor failed is the
-  // host's plain text, not a banner.
+  // Buttons, under the message (KP11, #194). An action is not a tone.
+  //
+  // `info` is a calm notice that is neither done nor failed: polite (`status`),
+  // in the neutral tone, never a warning or error colour (K: "the goal is to
+  // inspire not scare or intimidate creatives").
   import Icon from './Icon.svelte'
 
   /**
-   * @typedef {'success'|'error'} OutcomeTone
+   * @typedef {'success'|'error'|'info'} OutcomeTone
    */
 
   /**
    * @typedef {Object} Props
-   * @property {OutcomeTone} [tone] One or the other. An outcome is done or it failed; a component that also took `info` or `warning` would invite reporting a mutation as neither. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`) or waits (`status`).
+   * @property {OutcomeTone} [tone] Default `'success'`. An outcome is done (`success`) or it failed (`error`); `info` is a calm notice that is neither, drawn in the neutral tone and announced politely. There is no `warning`. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`, only for `error`) or waits (`status`).
    * @property {string} [title] The short human summary — "Project deleted", "Could not delete project". Yours, because only you know what was attempted.
    * @property {string} [detail] The engine's message, verbatim. Rendered monospace and **never truncated** — an error clipped mid-sentence reads as complete, which is worse than showing none.
    * @property {boolean} [dismissible] Whether to render the dismiss control.
@@ -33,9 +35,7 @@
 
   /** @type {Props} */
   let {
-    // 'success' | 'error'. Nothing else: an outcome is one or the other, and a
-    // component that also accepted 'info' or 'warning' would invite callers to
-    // report a mutation as neither done nor failed.
+    // 'success' | 'error' | 'info'. No 'warning': a calm notice is 'info'.
     tone = 'success',
     // The short human summary — "Project deleted", "Could not delete project".
     // The caller writes it, because only the caller knows what was attempted.
@@ -49,11 +49,11 @@
     actions = undefined,
   } = $props()
 
-  const icon = $derived(tone === 'error' ? 'warning-circle' : 'check-circle')
+  const icon = $derived(tone === 'error' ? 'warning-circle' : tone === 'info' ? 'info' : 'check-circle')
 
   // `alert` for a failure, so a screen reader is interrupted — a mutation that
   // did not happen is worth interrupting for. `status` for success, which is
-  // polite and waits its turn.
+  // polite and waits its turn, as does `info`.
   const role = $derived(tone === 'error' ? 'alert' : 'status')
 </script>
 
@@ -107,6 +107,12 @@
     background: color-mix(in oklab, var(--tone-danger) 12%, transparent);
   }
 
+  /* Calm: the neutral tone, never warning or danger. */
+  .outcome[data-tone='info'] {
+    border-color: color-mix(in oklab, var(--tone-neutral) 35%, transparent);
+    background: color-mix(in oklab, var(--tone-neutral) 8%, transparent);
+  }
+
   .outcome__icon {
     flex: 0 0 auto;
     display: flex;
@@ -116,6 +122,7 @@
 
   .outcome[data-tone='success'] .outcome__icon { color: var(--tone-success); }
   .outcome[data-tone='error'] .outcome__icon { color: var(--tone-danger); }
+  .outcome[data-tone='info'] .outcome__icon { color: var(--tone-neutral); }
 
   .outcome__body {
     flex: 1 1 auto;

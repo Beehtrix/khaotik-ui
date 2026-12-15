@@ -1743,6 +1743,7 @@ const placePanes = [
       { label: 'B4P verdict (captured), spend and next step (illustrative)', props: overviewStrip },
       { label: 'Nothing to review: no review figure (illustrative)', props: { ...overviewStrip, review: 0 } },
       { label: 'One thing to review (illustrative)', props: { ...overviewStrip, review: 1 } },
+      { label: 'Review label from the host: "To review" (illustrative)', props: { ...overviewStrip, reviewLabel: 'To review' } },
       { label: 'No budget set (illustrative)', props: { ...overviewStrip, budget: { kind: 'none' } } },
       { label: 'Budget spent (illustrative)', props: { ...overviewStrip, budget: { kind: 'loaded', usd: '10.00', spentUsd: '10.00', remainingUsd: '0' } } },
       { label: 'Coverage reading', props: { ...overviewStrip, coverage: { kind: 'reading' } } },
@@ -3098,6 +3099,7 @@ export const fixtures = [
       { label: 'Playing (illustrative state)', props: { state: 'playing', position: 'Scene 12 of 61 · line 34 of 66', elapsed: '0:42', skipped: 2, stopName: 'Stop the chosen takes, AI-generated', caption: 'Voices are AI-generated.' } },
       { label: 'Busy, stale (illustrative state)', props: { state: 'busy', position: 'Scene 12 of 61 · line 35 of 66', elapsed: '0:47', status: 'stale' } },
       { label: 'Unavailable (illustrative state)', props: { disabledReason: 'No line has a chosen take yet. Choose a take to play the story from here.' } },
+      { label: 'Unavailable, reason as description only (illustrative state)', props: { disabledReason: 'No line has a chosen take yet. Choose a take to play the story from here.', reasonVisible: false } },
     ],
   },
   {
@@ -3626,6 +3628,7 @@ export const fixtures = [
     examples: [
       { label: 'Success', props: { tone: 'success', title: 'Project deleted' } },
       { label: 'Failure', props: { tone: 'error', title: 'Could not delete project', detail: 'projectPath query param required' } },
+      { label: 'Info: a calm notice (illustrative)', props: { tone: 'info', title: 'Voices are AI-generated' } },
       { label: 'Long engine message', props: { tone: 'error', title: 'Could not open project', detail: 'failed to open project at /Users/k/khaos/projects/broken in 4 places.kspd: the .kspd directory exists but contains no info.json, so it cannot be read as a project' } },
       { label: 'Not dismissible', props: { tone: 'error', title: 'Engine unreachable', detail: 'connection refused', dismissible: false } },
       // KP11 (#194): the host's next step as its own kit Button, under the engine's message.

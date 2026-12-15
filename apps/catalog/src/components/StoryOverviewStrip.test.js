@@ -244,3 +244,19 @@ describe('StoryOverviewStrip CSS (#99)', () => {
     for (const r of formOnly) expect(r.body, r.selectors.join(', ')).not.toMatch(/\b(box-sizing|min-height|height|padding[\w-]*|border(-width)?)\s*:/)
   })
 })
+
+// The review figure's label is the host's word, defaulting to "Needs review" (khaos-alpine passes
+// "To review"). The name follows it, so the visible label stays inside the accessible name.
+describe('StoryOverviewStrip reviewLabel', () => {
+  it('labels and names the review figure with the host word', () => {
+    const { container } = render(StoryOverviewStrip, { props: { review: 7, reviewLabel: 'To review', onreview: () => {} } })
+    expect(screen.getByRole('button', { name: 'To review: 7' })).toBeInTheDocument()
+    expect(container.textContent).toContain('To review')
+    expect(container.textContent).not.toContain('Needs review')
+  })
+
+  it('keeps "Needs review" by default', () => {
+    render(StoryOverviewStrip, { props: { review: 7, onreview: () => {} } })
+    expect(screen.getByRole('button', { name: 'Needs review: 7' })).toBeInTheDocument()
+  })
+})

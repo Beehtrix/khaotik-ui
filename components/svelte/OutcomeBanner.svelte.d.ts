@@ -5,9 +5,9 @@ type OutcomeBanner = {
 };
 declare const OutcomeBanner: import("svelte").Component<{
     /**
-     * One or the other. An outcome is done or it failed; a component that also took `info` or `warning` would invite reporting a mutation as neither. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`) or waits (`status`).
+     * Default `'success'`. An outcome is done (`success`) or it failed (`error`); `info` is a calm notice that is neither, drawn in the neutral tone and announced politely. There is no `warning`. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`, only for `error`) or waits (`status`).
      */
-    tone?: "success" | "error";
+    tone?: "success" | "info" | "error";
     /**
      * The short human summary — "Project deleted", "Could not delete project". Yours, because only you know what was attempted.
      */
@@ -31,9 +31,9 @@ declare const OutcomeBanner: import("svelte").Component<{
 }, {}, "">;
 type Props = {
     /**
-     * One or the other. An outcome is done or it failed; a component that also took `info` or `warning` would invite reporting a mutation as neither. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`) or waits (`status`).
+     * Default `'success'`. An outcome is done (`success`) or it failed (`error`); `info` is a calm notice that is neither, drawn in the neutral tone and announced politely. There is no `warning`. Drives the tint, the icon, and whether a screen reader is interrupted (`alert`, only for `error`) or waits (`status`).
      */
-    tone?: "success" | "error";
+    tone?: "success" | "info" | "error";
     /**
      * The short human summary — "Project deleted", "Could not delete project". Yours, because only you know what was attempted.
      */

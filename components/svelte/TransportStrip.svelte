@@ -22,7 +22,8 @@
    * @property {string} [elapsed] Default `''`. The host's formatted elapsed time of the play session, drawn in mono. The strip keeps no clock.
    * @property {number} [skipped] Default `0`. Lines passed without media; "{n} skipped" appears once it is above zero.
    * @property {string} [status] Default `''`. A host status word, e.g. "stale". Absent draws nothing.
-   * @property {string} [disabledReason] Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this visible line explains why.
+   * @property {string} [disabledReason] Default `''`. When set, the action is unavailable: the button stays focusable with `aria-disabled`, sends no callback, and this line explains why.
+   * @property {boolean} [reasonVisible] Default `true`. When `false`, `disabledReason` stays the button's accessible description only, with no visible line, for a host that explains the unavailable state elsewhere.
    * @property {string} [caption] Default `''`. A provenance caption under the strip, e.g. "Voices are AI-generated." Absent draws nothing.
    * @property {() => void} [onplay] Default none. The Play gesture; the host starts playback and passes the new `state`.
    * @property {() => void} [onstop] Default none. The Stop gesture; the host stops playback and passes the new `state`.
@@ -40,6 +41,7 @@
     skipped = 0,
     status = '',
     disabledReason = '',
+    reasonVisible = true,
     caption = '',
     onplay = undefined,
     onstop = undefined,
@@ -67,7 +69,7 @@
     {#if skipped > 0}<span class="transport-strip__skipped">{skipped} skipped</span>{/if}
     {#if status}<StatusPill text={status} />{/if}
   </div>
-  {#if disabledReason}<p class="transport-strip__reason" id="{uid}-reason">{disabledReason}</p>{/if}
+  {#if disabledReason}<p class={reasonVisible ? 'transport-strip__reason' : 'visually-hidden'} id="{uid}-reason">{disabledReason}</p>{/if}
   {#if caption}<p class="transport-strip__caption">{caption}</p>{/if}
 </div>
 
