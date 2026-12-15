@@ -31,8 +31,28 @@ current pin.
 - `VoiceBrief` takes `lines` (#199, default `true`): when `false`, the audition lines are not drawn, for a host that
   shows them elsewhere. Everything else in the brief is drawn as before.
 - `VoiceBrief` takes `suggestedTitle` (#199), the heading over what the analysis suggests beyond the script.
+- `TakeStack` is generalised for a line's auditions and a scene's reads (#200, KR2), additively: every new field and
+  prop is optional, and its absence draws what 0.229.0 draws, so a KP5 caller such as Alpine Perform (`takes`,
+  `chosenId`, `onchoose`) compiles and renders as before, apart from the change below. `takes` is not renamed.
+  - Rows take `chosen` (a row whose `chosen` is defined decides for itself; absent falls back to `chosenId`; use one
+    of the two per list), `meta` (non-blank, it replaces the direction and voice line; plain metadata, never in the
+    row's description), `peaks` (a decorative 24 px `Waveform` across the row body, directly under the head line;
+    absent, null or malformed peaks draw nothing, never "Waveform unreadable"), `state`/`message` (`busy`:
+    `aria-busy`, the message shown, and neither play nor choose; `failed`: the message drawn as a failed problem,
+    an explicit `problem` winning; `expired`: the message shown and play unavailable; absent or `ready`: `message`
+    ignored; no row is a live region) and `actions` (the host's row actions in any state, after "Use this take" and
+    Delete and before problem actions, through `onaction`).
+  - `chooseLabel` (default "Use this take") is the choose button's visible and accessible verb. Return still
+    chooses whenever `onchoose` is given.
+  - `playInTurn: { label, gapMs, stopLabel?, playing? }` with `onplayinturn(ids, gapMs)` and `onstopinturn()` draws
+    a header button, an ordinary Tab stop before the list, only when all three are given and rows are listed. It
+    reports the playable rows in the host's order with `gapMs`; the host runs the sequence on its one owner and
+    sets `playing`, and the button then reads `stopLabel` (default "Stop playing in turn") and stops. With nothing
+    playable it stays focusable, `aria-disabled` and described by "Nothing here can be played."; it is described by
+    the caption whenever one is given.
 - The catalog adds VoiceBrief "Engine's facts: MADISON (captured analysis; scene links illustrative)", "Engine's facts,
-  lines shown elsewhere (lines: false)" and "No analysis (design copy)" (#199).
+  lines shown elsewhere (lines: false)" and "No analysis (design copy)" (#199), and TakeStack "Auditions, play in turn
+  (KR2)" (#200).
 
 ### Changed
 
@@ -41,6 +61,9 @@ current pin.
   `suggestedTitle`, `CharacterSide` and `Voices`' studio brief included.
 - `VoiceBrief`'s brief `description` is optional (#199): Engine's brief has none. A brief without one draws no "From
   the script" description, as an empty one already did.
+- **Visible change for Alpine Perform:** a `TakeStack` row with no measured length reads "length not known" in
+  secondary italic body text, where it showed a mono "–:––" with a hidden "Duration unknown" (#200, KR2 ruling D1).
+  This applies to every host; the words are plain metadata, read when browsing the row and not in its description.
 
 ## [0.229.0] — Unreleased
 

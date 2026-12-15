@@ -207,6 +207,14 @@ const probe = [
   'export const _glyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "voice", inRow: true, playback: _playbackOwner.state }',
   'export const _transport: ComponentProps<typeof kit.TransportStrip> = { state: "busy", playName: "Play from here: line 34", position: "Scene 1 of 2", elapsed: "0:42", skipped: 1, status: "stale", disabledReason: "", caption: "AI-generated", onplay: () => {}, onstop: () => {} }',
   'export const _takeStack: ComponentProps<typeof kit.TakeStack> = { takes: [{ id: "t1", name: "Take 1", accessibleName: "Take 1, AI-generated", durationMs: null, playable: false, problem: { kind: "uncertain", text: "Unconfirmed", actions: [{ id: "check", label: "Check again" }] } }], chosenId: "t1", playback: _playbackOwner.state, caption: "Voices are AI-generated.", onplay: id => { void id }, onchoose: id => { void id }, onaction: (id, action) => { void id; void action }, onfocustake: id => { void id } }',
+  // #200 (KR2): Alpine Perform's call site (Perform.svelte, KP5 shape) types its rows from `takes` and still compiles.
+  "type _PerformStackTake = NonNullable<ComponentProps<typeof kit.TakeStack>['takes']>[number]",
+  'export const _performRows: _PerformStackTake[] = [{ id: "t1", name: "Take 1", accessibleName: "Take 1 of line 4, AI-generated", durationMs: null, playable: true, stale: false, staleReason: undefined, direction: "", voice: "Kore", chooseReason: undefined }]',
+  'export const _performStack: ComponentProps<typeof kit.TakeStack> = { takes: _performRows, chosenId: "t1", playback: _playbackOwner.state, caption: "AI-generated", onplay: id => { void id }, onstop: id => { void id }, onchoose: id => { void id } }',
+  // #200 (KR2): auditions and scene reads, additively.
+  'export const _kr2Stack: ComponentProps<typeof kit.TakeStack> = { takes: [{ id: "r1", name: "Read 1", chosen: false, meta: "pause 1.0 s", peaks: null, state: "expired", message: "Expired after a day.", actions: [{ id: "again", label: "Audition again", accessibleName: "Audition Kore again" }] }], chooseLabel: "Use this read", playInTurn: { label: "Play in turn", gapMs: 500, stopLabel: "Stop playing in turn", playing: false }, onplayinturn: (ids, gapMs) => { void ids.length; void gapMs }, onstopinturn: () => {}, onaction: (id, action) => { void id; void action } }',
+  "export const _stackStateExact: _Exact<NonNullable<_PerformStackTake['state']>, 'ready' | 'busy' | 'failed' | 'expired'> = true",
+  "export const _playInTurnExact: _Exact<NonNullable<ComponentProps<typeof kit.TakeStack>['onplayinturn']>, (ids: string[], gapMs: number) => void> = true",
   'export const _hostGlyph: ComponentProps<typeof kit.PlayToggle> = { voiceId: "t1", playLabel: "Play Take 1, AI-generated", stopLabel: "Stop Take 1, AI-generated" }',
   'export const _facet: ComponentProps<typeof kit.FacetMenu> = { label: "Tone", options: ["Firm", "Warm"], values: ["Firm"], onselect: values => { void values.length } }',
   '',

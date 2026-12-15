@@ -606,6 +606,24 @@ const stackTakes = illustrativeTakes.slice(-3).map((take) => ({
 const stackStressVoice = voicesData.map((v) => v.name).join(' ').slice(0, 120)
 const stackHandlers = { onplay: () => {}, onstop: () => {}, onchoose: () => {}, onfocustake: () => {} }
 const stackCaption = 'Voices are AI-generated.'
+// KR2 (#200): a line's auditions, as Alpine's Cast host would pass them (§A4.4).
+// ILLUSTRATIVE (D62): each row is named by a captured voice with a sample; the
+// measured length is the bundled samples' 4.36 s, and one held audition has no
+// measured length (AM1-3: "length not known"). No captured data carries a direction,
+// so `meta` is the host's "no direction". The busy and expired words are the design's
+// (§A4.4, §A4.5); the action labels are host words, and no price is invented.
+const auditionVoices = voicesData.filter((v) => v.sampleURL).slice(0, 4)
+const auditionRow = (voice, extra = {}) => ({
+  id: `audition-${voice.id}`, name: voice.name, accessibleName: `${voice.name}'s audition, AI-generated`,
+  durationMs: 4358, meta: 'no direction', playable: true,
+  actions: [{ id: 'candidate', label: 'Make candidate', accessibleName: `Make ${voice.name} a candidate` }], ...extra,
+})
+const auditionTakes = [
+  auditionRow(auditionVoices[0], { durationMs: null, playable: false, state: 'busy', message: 'Speaking the line…', actions: [] }),
+  auditionRow(auditionVoices[1]),
+  auditionRow(auditionVoices[2], { durationMs: null }),
+  auditionRow(auditionVoices[3], { playable: false, state: 'expired', message: 'Expired after a day.', actions: [{ id: 'again', label: 'Audition again' }] }),
+]
 // The Perform diagnostic host's takes: the same three, each on a different bundled
 // sample so a listener hears which take the one owner is playing. Test media, not takes.
 const performTakes = stackTakes.map((take, i) => ({ ...take, playable: true, url: ['samples/female.m4a', 'samples/male.m4a', 'samples/neutral.m4a'][i] }))
@@ -3701,6 +3719,7 @@ export const fixtures = [
       { label: 'Choosing blocked, with the host’s reason', props: { takes: stackTakes.map((t) => ({ ...t, chooseReason: 'Read the takes before choosing.' })), chosenId: stackTakes[2].id, caption: stackCaption, ...stackHandlers } },
       { label: 'Failed and uncertain, with host actions', props: { takes: stackTakes.map((t, i) => (i === 0 ? { ...t, playable: false, durationMs: null, unavailableReason: "This take didn't finish.", problem: { kind: 'failed', text: "This take didn't finish.", actions: [{ id: 'retry', label: 'Try again', accessibleName: `Try ${t.name} again` }] } } : i === 1 ? { ...t, problem: { kind: 'uncertain', text: "We can't confirm this take was saved.", actions: [{ id: 'check', label: 'Check again' }] } } : t)), caption: stackCaption, ...stackHandlers, onaction: () => {}, ondelete: () => {} } },
       { label: 'Unknown length, no audio', props: { takes: [{ ...stackTakes[0], durationMs: null, playable: false }], caption: stackCaption, ...stackHandlers } },
+      { label: 'Auditions, play in turn (KR2)', props: { takes: auditionTakes, caption: 'Auditions are AI-generated.', playInTurn: { label: 'Play in turn', gapMs: 500 }, onplay: () => {}, onstop: () => {}, onfocustake: () => {}, onaction: () => {}, onplayinturn: () => {}, onstopinturn: () => {} } },
       { label: 'Long name and voice', props: { takes: [{ ...stackTakes[0], name: buttonStressSpaced, accessibleName: `${buttonStressSpaced}, AI-generated`, voice: stackStressVoice }], caption: stackCaption, ...stackHandlers } },
       { label: 'No takes', props: { takes: [], caption: stackCaption } },
       { label: 'Reading', props: { status: 'reading', caption: stackCaption } },

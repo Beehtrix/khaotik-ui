@@ -191,7 +191,8 @@ describe('TakeStack (#189)', () => {
     const [t3, t2, t1] = screen.getAllByRole('listitem')
     expect(within(t3).getByText('0:04')).toHaveClass('take-stack__duration')
     expect(within(t1).getByText('1:05')).toBeInTheDocument()
-    expect(within(t2).getByText('Duration unknown')).toBeInTheDocument()
+    // G3 (#200, KR2 ruling D1): words, not a dash, for every host.
+    expect(within(t2).getByText('length not known')).toBeInTheDocument()
     expect(within(t3).getByText('Stale')).toBeInTheDocument()
     expect(within(t3).getByText('The line changed after this take.')).toBeInTheDocument()
     expect(within(t2).getByText('Stale')).toBeInTheDocument()
@@ -388,7 +389,8 @@ describe('TakeStack (#189)', () => {
     const characterNames = built(engineCharacters.characters.map((c) => c.name))
     const voiceNames = built(voicesData.map((v) => v.name))
     for (const row of rows) {
-      expect(/^Take \d+$/.test(row.name) || characterNames.includes(row.name), row.name).toBe(true)
+      // An audition row is named by its voice (#200, §A4.4): a captured voice name.
+      expect(/^Take \d+$/.test(row.name) || characterNames.includes(row.name) || voiceNames.includes(row.name), row.name).toBe(true)
       expect(voiceNames.includes(row.voice ?? ''), row.voice).toBe(true)
     }
   })
@@ -398,5 +400,274 @@ describe('TakeStack (#189)', () => {
     expect(source).toContain("import PlayToggle from './PlayToggle.svelte'")
     expect(source).not.toMatch(/AudioPlayback|new Audio|createPlayback|DataTable|role="listbox"/)
     expect(source).not.toMatch(/inRow/)
+  })
+})
+
+// KR2 (#200): generalised for auditions and scene reads, additively. Binding spec:
+// khaos-home docs/plans/evidence/2026-12-15-kit-200-takestack/decision.md.
+describe('TakeStack KR2 (#200)', () => {
+  // Valid audiowaveform v2 peaks: 4 bins at 100 bins/s, 0.04 s.
+  const peaks = { version: 2, channels: 1, sample_rate: 100, samples_per_pixel: 1, bits: 8, length: 4, data: [-1, 1, -2, 2, -3, 3, -4, 4] }
+  const playInTurn = { label: 'Play in turn', gapMs: 500 }
+  const turnHandlers = () => ({ onplayinturn: vi.fn(), onstopinturn: vi.fn() })
+
+  it('a row whose chosen is defined decides for itself; absent falls back to chosenId', () => {
+    const takes = [take(4, { chosen: true }), take(3, { chosen: false }), take(2), take(1)]
+    render(TakeStack, { props: { takes, chosenId: 't3', onchoose: () => {} } })
+    const [t4, t3, t2, t1] = screen.getAllByRole('listitem')
+    expect(within(t4).getByText('Chosen')).toBeInTheDocument()
+    expect(t4).toHaveAccessibleDescription('Chosen')
+    expect(within(t4).queryByRole('button', { name: /^Use this take/ })).toBeNull()
+    // chosen: false overrides a matching chosenId.
+    expect(within(t3).queryByText('Chosen')).toBeNull()
+    expect(within(t3).getByRole('button', { name: 'Use this take: Take 3, AI-generated' })).toBeInTheDocument()
+    for (const item of [t2, t1]) expect(within(item).queryByText('Chosen')).toBeNull()
+  })
+
+  it('with chosen absent, a KP5 chosenId still marks its row, and auditions passing neither show no mark', async () => {
+    const { rerender } = render(TakeStack, { props: { takes: three(), chosenId: 't2' } })
+    expect(within(screen.getAllByRole('listitem')[1]).getByText('Chosen')).toBeInTheDocument()
+    await rerender({ chosenId: undefined })
+    expect(screen.queryByText('Chosen')).toBeNull()
+  })
+
+  it('chooseLabel names the choose button visibly and accessibly, and Return still chooses', async () => {
+    const user = userEvent.setup()
+    const onchoose = vi.fn()
+    render(TakeStack, { props: { takes: [take(2), take(1)], chosenId: 't1', focusedId: 't2', chooseLabel: 'Use this read', onchoose, onfocustake: () => {} } })
+    const button = screen.getByRole('button', { name: 'Use this read: Take 2, AI-generated' })
+    expect(within(button).getByText('Use this read')).toBeInTheDocument()
+    expect(screen.queryByText('Use this take')).toBeNull()
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(onchoose).toHaveBeenCalledExactlyOnceWith('t2')
+  })
+
+  it('a non-blank meta replaces the direction and voice line; blank keeps it; meta never describes the row', () => {
+    const takes = [take(3, { meta: 'pause 1.0 s · made 14:02' }), take(2, { meta: '   ' }), take(1)]
+    render(TakeStack, { props: { takes } })
+    const [t3, t2, t1] = screen.getAllByRole('listitem')
+    expect(within(t3).getByText('pause 1.0 s · made 14:02')).toBeInTheDocument()
+    expect(within(t3).queryByText('Direction 3')).toBeNull()
+    expect(within(t3).queryByText('Stored voice')).toBeNull()
+    expect(t3).toHaveAccessibleDescription('')
+    expect(within(t2).getByText('no direction')).toBeInTheDocument()
+    expect(within(t2).getByText('Stored voice')).toBeInTheDocument()
+    expect(within(t1).getByText('Direction 1')).toBeInTheDocument()
+  })
+
+  it('draws a decorative waveform from readable peaks directly under the head line, and nothing for absent or malformed peaks', () => {
+    const takes = [
+      take(4, { peaks, meta: 'pause 1.0 s' }),
+      take(3, { peaks: null }),
+      take(2, { peaks: { ...peaks, data: [1] } }),
+      take(1, { peaks: { version: 1 } }),
+    ]
+    render(TakeStack, { props: { takes } })
+    const [t4, t3, t2, t1] = screen.getAllByRole('listitem')
+    const canvas = t4.querySelector('canvas')
+    expect(canvas).not.toBeNull()
+    expect(canvas).toHaveAttribute('aria-hidden', 'true')
+    expect(canvas.hasAttribute('tabindex')).toBe(false)
+    const strip = canvas.closest('.take-stack__wave')
+    expect(strip).not.toBeNull()
+    expect(strip.previousElementSibling).toHaveClass('take-stack__head')
+    expect(strip.nextElementSibling).toHaveClass('take-stack__meta')
+    expect(t4).toHaveAccessibleDescription('')
+    for (const item of [t3, t2, t1]) {
+      expect(item.querySelector('canvas, .take-stack__wave')).toBeNull()
+      expect(within(item).queryByText('Waveform unreadable')).toBeNull()
+    }
+    // No live region per row (decision 2, ruling D2).
+    expect(within(screen.getByRole('list')).queryAllByRole('status')).toEqual([])
+  })
+
+  it('a busy row is aria-busy, shows its message once, and neither plays nor chooses', async () => {
+    const user = userEvent.setup()
+    const onplay = vi.fn(), onchoose = vi.fn()
+    const takes = [take(2, { state: 'busy', message: 'Speaking the line…', playable: false }), take(1)]
+    render(TakeStack, { props: { takes, focusedId: 't2', onplay, onchoose, onfocustake: () => {} } })
+    const [t2] = screen.getAllByRole('listitem')
+    expect(t2).toHaveAttribute('aria-busy', 'true')
+    // Shown once; PlayToggle's own hidden reason span is not a second showing.
+    const shown = within(t2).getAllByText('Speaking the line…').filter((el) => !el.closest('[hidden], .visually-hidden'))
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toBeVisible()
+    expect(t2).toHaveAccessibleDescription('Speaking the line…')
+    const play = within(t2).getByRole('button', { name: 'Play Take 2, AI-generated' })
+    expect(play).toHaveAttribute('aria-disabled', 'true')
+    expect(play).toHaveAccessibleDescription('Speaking the line…')
+    const use = within(t2).getByRole('button', { name: 'Use this take: Take 2, AI-generated' })
+    expect(use).toHaveAttribute('aria-disabled', 'true')
+    expect(use).toHaveAccessibleDescription('Speaking the line…')
+    await user.tab()
+    await user.keyboard(' {Enter}')
+    expect(onplay).not.toHaveBeenCalled(); expect(onchoose).not.toHaveBeenCalled()
+  })
+
+  it('a busy row is unplayable by its message even when the host says playable', () => {
+    render(TakeStack, { props: { takes: [take(1, { state: 'busy', message: 'Speaking the line…' })] } })
+    expect(screen.getByRole('button', { name: 'Play Take 1, AI-generated' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('an expired row shows and describes its message, cannot play, and keeps its row actions and choose', () => {
+    const onaction = vi.fn()
+    const takes = [take(1, { state: 'expired', message: 'Expired after a day.', actions: [{ id: 'again', label: 'Audition again · ≈$0.0006' }] })]
+    render(TakeStack, { props: { takes, onaction, onchoose: () => {} } })
+    const row = screen.getByRole('listitem')
+    const shown = within(row).getAllByText('Expired after a day.').filter((el) => !el.closest('[hidden], .visually-hidden'))
+    expect(shown).toHaveLength(1)
+    expect(shown[0]).toBeVisible()
+    expect(row).toHaveAccessibleDescription('Expired after a day.')
+    expect(row).not.toHaveAttribute('aria-busy')
+    const play = within(row).getByRole('button', { name: 'Play Take 1, AI-generated' })
+    expect(play).toHaveAttribute('aria-disabled', 'true')
+    expect(play).toHaveAccessibleDescription('Expired after a day.')
+    expect(within(row).getByRole('button', { name: 'Use this take: Take 1, AI-generated' })).not.toHaveAttribute('aria-disabled')
+    within(row).getByRole('button', { name: 'Audition again · ≈$0.0006' }).click()
+    expect(onaction).toHaveBeenCalledExactlyOnceWith('t1', 'again')
+  })
+
+  it('a failed row draws its message as a failed problem, play still follows playable, and problem wins', () => {
+    const takes = [
+      take(3, { state: 'failed', message: 'Engine could not speak this line.', playable: false }),
+      take(2, { state: 'failed', message: 'Ignored.', problem: { kind: 'uncertain', text: "We can't confirm this take was saved." } }),
+      take(1, { state: 'failed', message: 'Speech failed.' }),
+    ]
+    render(TakeStack, { props: { takes } })
+    const [t3, t2, t1] = screen.getAllByRole('listitem')
+    expect(within(t3).getByText('Engine could not speak this line.').closest('.take-stack__problem')).toHaveAttribute('data-kind', 'failed')
+    expect(t3).toHaveAccessibleDescription("Engine could not speak this line. There's no audio for Take 3 yet.")
+    expect(within(t2).queryByText('Ignored.')).toBeNull()
+    expect(within(t2).getByText("We can't confirm this take was saved.")).toBeInTheDocument()
+    expect(within(t1).getByRole('button', { name: 'Play Take 1, AI-generated' })).not.toHaveAttribute('aria-disabled')
+    expect(t1).not.toHaveAttribute('aria-busy')
+  })
+
+  it('a busy or expired row without a message falls back to the host reason, then the no-audio reason', () => {
+    render(TakeStack, { props: { takes: [take(2, { state: 'expired', unavailableReason: 'Gone.' }), take(1, { state: 'busy', message: '  ' })] } })
+    const [t2, t1] = screen.getAllByRole('listitem')
+    expect(within(t2).getByRole('button', { name: 'Play Take 2, AI-generated' })).toHaveAccessibleDescription('Gone.')
+    expect(within(t1).getByRole('button', { name: 'Play Take 1, AI-generated' })).toHaveAccessibleDescription("There's no audio for Take 1 yet.")
+    expect(t1).toHaveAttribute('aria-busy', 'true')
+    expect(t1.querySelector('.take-stack__reason')).toBeNull()
+  })
+
+  it('a ready or absent state ignores message', () => {
+    render(TakeStack, { props: { takes: [take(2, { state: 'ready', message: 'Hidden' }), take(1, { message: 'Hidden too' })] } })
+    expect(screen.queryByText('Hidden')).toBeNull()
+    expect(screen.queryByText('Hidden too')).toBeNull()
+    for (const item of screen.getAllByRole('listitem')) expect(item).toHaveAccessibleDescription('')
+  })
+
+  it('row actions follow Use and Delete and precede problem actions, all through onaction, none without it', async () => {
+    const spies = { onchoose: vi.fn(), ondelete: vi.fn(), onaction: vi.fn() }
+    const row = take(1, {
+      actions: [{ id: 'candidate', label: 'Make candidate', accessibleName: 'Make Take 1 a candidate' }, { id: 'again', label: 'Audition again' }],
+      problem: { kind: 'uncertain', text: 'Unconfirmed.', actions: [{ id: 'check', label: 'Check again' }] },
+    })
+    const { rerender } = render(TakeStack, { props: { takes: [row], ...spies } })
+    expect(screen.getAllByRole('button').map(nameOf)).toEqual([
+      'Play Take 1, AI-generated', 'Use this take: Take 1, AI-generated', 'Delete Take 1, AI-generated', 'Make Take 1 a candidate', 'Audition again', 'Check again',
+    ])
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Make Take 1 a candidate' }))
+    expect(spies.onaction).toHaveBeenCalledExactlyOnceWith('t1', 'candidate')
+    expect(spies.onchoose).not.toHaveBeenCalled()
+    await rerender({ onaction: undefined })
+    expect(screen.queryByRole('button', { name: 'Audition again' })).toBeNull()
+  })
+
+  it('Play in turn renders only with playInTurn and both callbacks, as a Tab stop before the list', async () => {
+    const user = userEvent.setup()
+    const handlers = turnHandlers()
+    const { rerender } = render(TakeStack, { props: { takes: three(), playInTurn, onplayinturn: handlers.onplayinturn } })
+    expect(screen.queryByRole('button', { name: 'Play in turn' })).toBeNull()
+    await rerender({ onstopinturn: handlers.onstopinturn })
+    const button = screen.getByRole('button', { name: 'Play in turn' })
+    await user.tab()
+    expect(document.activeElement).toBe(button)
+    await user.tab()
+    expect(document.activeElement).toBe(screen.getAllByRole('listitem')[0])
+    await rerender({ playInTurn: null })
+    expect(screen.queryByRole('button', { name: 'Play in turn' })).toBeNull()
+  })
+
+  it('Play in turn reports the playable rows in the host order with the gap, and is described by the caption', async () => {
+    const user = userEvent.setup()
+    const handlers = turnHandlers()
+    const takes = [
+      take(5, { state: 'busy', message: 'Speaking the line…' }),
+      take(4),
+      take(3, { state: 'expired', message: 'Expired after a day.' }),
+      take(2, { playable: false }),
+      take(1, { state: 'failed', message: 'Held.', playable: true }),
+    ]
+    render(TakeStack, { props: { takes, playInTurn, caption: 'Auditions are AI-generated.', ...handlers } })
+    const button = screen.getByRole('button', { name: 'Play in turn' })
+    expect(button).not.toHaveAttribute('aria-pressed')
+    expect(button).toHaveAccessibleDescription('Auditions are AI-generated.')
+    await user.click(button)
+    expect(handlers.onplayinturn).toHaveBeenCalledExactlyOnceWith(['t4', 't1'], 500)
+    expect(handlers.onstopinturn).not.toHaveBeenCalled()
+  })
+
+  it('while the host plays in turn the button reads its stop label and stops', async () => {
+    const user = userEvent.setup()
+    const handlers = turnHandlers()
+    const { rerender } = render(TakeStack, { props: { takes: three(), playInTurn: { ...playInTurn, playing: true }, ...handlers } })
+    await user.click(screen.getByRole('button', { name: 'Stop playing in turn' }))
+    expect(handlers.onstopinturn).toHaveBeenCalledOnce()
+    expect(handlers.onplayinturn).not.toHaveBeenCalled()
+    await rerender({ playInTurn: { ...playInTurn, playing: true, stopLabel: 'Stop the reads' } })
+    expect(screen.getByRole('button', { name: 'Stop the reads' })).not.toHaveAttribute('aria-pressed')
+  })
+
+  it('with nothing playable the button is disabled, described by why, and sends nothing; with no rows it is not rendered', async () => {
+    const user = userEvent.setup()
+    const handlers = turnHandlers()
+    const takes = [take(2, { state: 'expired', message: 'Expired after a day.' }), take(1, { playable: false })]
+    const { rerender } = render(TakeStack, { props: { takes, playInTurn, caption: 'Auditions are AI-generated.', ...handlers } })
+    const button = screen.getByRole('button', { name: 'Play in turn' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveAccessibleDescription('Nothing here can be played. Auditions are AI-generated.')
+    expect(screen.getByText('Nothing here can be played.')).not.toBeVisible()
+    await user.click(button)
+    expect(handlers.onplayinturn).not.toHaveBeenCalled()
+    await rerender({ takes: [] })
+    expect(screen.queryByRole('button', { name: 'Play in turn' })).toBeNull()
+    await rerender({ status: 'reading' })
+    expect(screen.queryByRole('button', { name: 'Play in turn' })).toBeNull()
+  })
+
+  it('shows "length not known" as words in body type, with no dash and no hidden duplicate', () => {
+    render(TakeStack, { props: { takes: [take(2, { durationMs: null }), take(1, { durationMs: Number.NaN })] } })
+    for (const item of screen.getAllByRole('listitem')) {
+      const words = within(item).getByText('length not known')
+      expect(words).toHaveClass('take-stack__duration')
+      expect(words).toHaveAttribute('data-none')
+      expect(words).not.toHaveAttribute('aria-hidden')
+      expect(item.textContent).not.toContain('–:––')
+      expect(within(item).queryByText('Duration unknown')).toBeNull()
+      expect(item).toHaveAccessibleDescription('')
+    }
+    const source = readFileSync(`${import.meta.dirname}/../../../../components/svelte/TakeStack.svelte`, 'utf8')
+    expect(source).toMatch(/\.take-stack__duration\[data-none\]\s*\{[^}]*font-family:\s*inherit[^}]*font-style:\s*italic/)
+  })
+
+  it('the catalog carries an audition example: voice-named rows, meta, row actions, an expired row and Play in turn', () => {
+    const entry = fixtures.find((f) => f.id === 'take-stack')
+    const audition = entry.examples.find((example) => example.props.playInTurn)
+    expect(audition).toBeDefined()
+    expect(audition.props.playInTurn).toMatchObject({ label: 'Play in turn', gapMs: 500 })
+    expect(audition.props.chosenId).toBeUndefined()
+    expect(audition.props.onchoose).toBeUndefined()
+    const rows = audition.props.takes
+    expect(rows.every((row) => row.meta && row.chosen === undefined)).toBe(true)
+    expect(rows.some((row) => row.actions?.length)).toBe(true)
+    expect(rows.some((row) => row.state === 'expired')).toBe(true)
+    render(TakeStack, { props: audition.props })
+    expect(screen.getByRole('button', { name: 'Play in turn' })).toBeInTheDocument()
+    expect(screen.queryByText('Chosen')).toBeNull()
   })
 })

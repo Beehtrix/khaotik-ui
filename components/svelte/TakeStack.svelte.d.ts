@@ -21,7 +21,7 @@ declare const TakeStack: import("svelte").Component<{
          */
         accessibleName?: string;
         /**
-         * Measured length. Absent, null or not a finite non-negative number shows "Duration unknown".
+         * Measured length. Absent, null or not a finite non-negative number shows "length not known".
          */
         durationMs?: number | null;
         /**
@@ -86,11 +86,81 @@ declare const TakeStack: import("svelte").Component<{
                 accessibleName?: string;
             }[];
         };
+        /**
+         * This row's own Chosen fact. Defined (`true` or `false`), it decides for the row; absent, the row falls back to `chosenId`. Use one of the two per list.
+         */
+        chosen?: boolean;
+        /**
+         * The host's second line ("pause 1.0 s · made 14:02"). Non-blank, it replaces the direction and voice line. Plain metadata: never describes the row.
+         */
+        meta?: string;
+        /**
+         * audiowaveform v2 peaks for a decorative waveform under the head line. Absent, null or malformed draws nothing.
+         */
+        peaks?: {
+            version: number;
+            channels: number;
+            sample_rate: number;
+            samples_per_pixel: number;
+            bits: number;
+            length: number;
+            data: number[];
+        } | null;
+        /**
+         * The row's own state. `busy`: `aria-busy`, `message` shown, and neither play nor choose. `failed`: nothing to hear; `message` drawn as a failed problem (an explicit `problem` wins), play still follows `playable`. `expired`: `message` shown and play unavailable. Absent or `ready`: `message` is ignored.
+         */
+        state?: "ready" | "busy" | "failed" | "expired";
+        /**
+         * The host's words for a busy, failed or expired row ("Speaking the line…", "Expired after a day.").
+         */
+        message?: string;
+        /**
+         * The host's actions for this row in any state ("Make candidate"), after "Use this take" and Delete and before any problem actions, reported through `onaction`. None renders without `onaction`. Ids are unique within a row across `actions` and `problem.actions`.
+         */
+        actions?: readonly {
+            /**
+             * Passed back to `onaction` unchanged.
+             */
+            id: string;
+            /**
+             * The visible label, in the host's words ("Try again").
+             */
+            label: string;
+            /**
+             * The host's full accessible name, when the label alone is ambiguous ("Try take 2 again").
+             */
+            accessibleName?: string;
+        }[];
     }[];
     /**
-     * The chosen take's id. Only that row shows Chosen and no "Use this take".
+     * The chosen take's id. Only that row shows Chosen and no "Use this take". A row's own `chosen`, when defined, decides for that row instead.
      */
     chosenId?: string;
+    /**
+     * The choose button's visible and accessible verb ("Use this read"). Defaults to "Use this take". Return chooses whenever `onchoose` is given.
+     */
+    chooseLabel?: string;
+    /**
+     * A header button that plays every playable row in turn, through the host. Renders only with `onplayinturn` and `onstopinturn`, and only over rows.
+     */
+    playInTurn?: {
+        /**
+         * The button's label ("Play in turn").
+         */
+        label: string;
+        /**
+         * The gap between rows, passed back to `onplayinturn` for the host's owner.
+         */
+        gapMs: number;
+        /**
+         * The label while the host's sequence runs. Defaults to "Stop playing in turn".
+         */
+        stopLabel?: string;
+        /**
+         * The host's sequence is running: the button reads `stopLabel` and calls `onstopinturn`.
+         */
+        playing?: boolean;
+    } | null;
     /**
      * The take holding the list's Tab stop. Given, focus is controlled: ↑↓ and focus moves report through `onfocustake` and wait for the host. Absent, the list keeps its own.
      */
@@ -132,9 +202,17 @@ declare const TakeStack: import("svelte").Component<{
      */
     ondelete?: (id: string) => void;
     /**
-     * Reports a host action on a failed or uncertain take, with the action's id.
+     * Reports a host action on a take (its `actions`, or its problem's), with the action's id.
      */
     onaction?: (id: string, action: string) => void;
+    /**
+     * Asks the host to play these rows in turn, in the host's order, with `playInTurn.gapMs` between them.
+     */
+    onplayinturn?: (ids: string[], gapMs: number) => void;
+    /**
+     * Asks the host to stop playing in turn.
+     */
+    onstopinturn?: () => void;
     /**
      * Reports the take that should hold the Tab stop, after ↑↓ or when one of its controls takes focus.
      */
@@ -158,7 +236,7 @@ type Props = {
          */
         accessibleName?: string;
         /**
-         * Measured length. Absent, null or not a finite non-negative number shows "Duration unknown".
+         * Measured length. Absent, null or not a finite non-negative number shows "length not known".
          */
         durationMs?: number | null;
         /**
@@ -223,11 +301,81 @@ type Props = {
                 accessibleName?: string;
             }[];
         };
+        /**
+         * This row's own Chosen fact. Defined (`true` or `false`), it decides for the row; absent, the row falls back to `chosenId`. Use one of the two per list.
+         */
+        chosen?: boolean;
+        /**
+         * The host's second line ("pause 1.0 s · made 14:02"). Non-blank, it replaces the direction and voice line. Plain metadata: never describes the row.
+         */
+        meta?: string;
+        /**
+         * audiowaveform v2 peaks for a decorative waveform under the head line. Absent, null or malformed draws nothing.
+         */
+        peaks?: {
+            version: number;
+            channels: number;
+            sample_rate: number;
+            samples_per_pixel: number;
+            bits: number;
+            length: number;
+            data: number[];
+        } | null;
+        /**
+         * The row's own state. `busy`: `aria-busy`, `message` shown, and neither play nor choose. `failed`: nothing to hear; `message` drawn as a failed problem (an explicit `problem` wins), play still follows `playable`. `expired`: `message` shown and play unavailable. Absent or `ready`: `message` is ignored.
+         */
+        state?: "ready" | "busy" | "failed" | "expired";
+        /**
+         * The host's words for a busy, failed or expired row ("Speaking the line…", "Expired after a day.").
+         */
+        message?: string;
+        /**
+         * The host's actions for this row in any state ("Make candidate"), after "Use this take" and Delete and before any problem actions, reported through `onaction`. None renders without `onaction`. Ids are unique within a row across `actions` and `problem.actions`.
+         */
+        actions?: readonly {
+            /**
+             * Passed back to `onaction` unchanged.
+             */
+            id: string;
+            /**
+             * The visible label, in the host's words ("Try again").
+             */
+            label: string;
+            /**
+             * The host's full accessible name, when the label alone is ambiguous ("Try take 2 again").
+             */
+            accessibleName?: string;
+        }[];
     }[];
     /**
-     * The chosen take's id. Only that row shows Chosen and no "Use this take".
+     * The chosen take's id. Only that row shows Chosen and no "Use this take". A row's own `chosen`, when defined, decides for that row instead.
      */
     chosenId?: string;
+    /**
+     * The choose button's visible and accessible verb ("Use this read"). Defaults to "Use this take". Return chooses whenever `onchoose` is given.
+     */
+    chooseLabel?: string;
+    /**
+     * A header button that plays every playable row in turn, through the host. Renders only with `onplayinturn` and `onstopinturn`, and only over rows.
+     */
+    playInTurn?: {
+        /**
+         * The button's label ("Play in turn").
+         */
+        label: string;
+        /**
+         * The gap between rows, passed back to `onplayinturn` for the host's owner.
+         */
+        gapMs: number;
+        /**
+         * The label while the host's sequence runs. Defaults to "Stop playing in turn".
+         */
+        stopLabel?: string;
+        /**
+         * The host's sequence is running: the button reads `stopLabel` and calls `onstopinturn`.
+         */
+        playing?: boolean;
+    } | null;
     /**
      * The take holding the list's Tab stop. Given, focus is controlled: ↑↓ and focus moves report through `onfocustake` and wait for the host. Absent, the list keeps its own.
      */
@@ -269,9 +417,17 @@ type Props = {
      */
     ondelete?: (id: string) => void;
     /**
-     * Reports a host action on a failed or uncertain take, with the action's id.
+     * Reports a host action on a take (its `actions`, or its problem's), with the action's id.
      */
     onaction?: (id: string, action: string) => void;
+    /**
+     * Asks the host to play these rows in turn, in the host's order, with `playInTurn.gapMs` between them.
+     */
+    onplayinturn?: (ids: string[], gapMs: number) => void;
+    /**
+     * Asks the host to stop playing in turn.
+     */
+    onstopinturn?: () => void;
     /**
      * Reports the take that should hold the Tab stop, after ↑↓ or when one of its controls takes focus.
      */
