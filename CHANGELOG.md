@@ -18,6 +18,30 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.230.0] — Unreleased
+
+### Added
+
+- `VoiceBrief`'s brief takes `facts` (#199), for Engine's brief: each fact is `{ label, value, basis?, scenes? }`,
+  drawn as a property row in the order given. Values wrap and are never truncated. The basis and the scenes follow the
+  value on its line ("Male · stated, scene 4", "30s · shown, scenes 2, 9"). Scene numbers are mono, and each is a link
+  named "Scene {n}" when its `{ n, href }` has an `href`, plain text otherwise. A brief without `facts` draws no rows.
+- `VoiceBrief`'s read takes `{ kind: 'none', message }` (#199), for a role the analysis does not describe: it draws only
+  the host's message, with no rows and no alert.
+- `VoiceBrief` takes `lines` (#199, default `true`): when `false`, the audition lines are not drawn, for a host that
+  shows them elsewhere. Everything else in the brief is drawn as before.
+- `VoiceBrief` takes `suggestedTitle` (#199), the heading over what the analysis suggests beyond the script.
+- The catalog adds VoiceBrief "Engine's facts: MADISON (captured analysis; scene links illustrative)", "Engine's facts,
+  lines shown elsewhere (lines: false)" and "No analysis (design copy)" (#199).
+
+### Changed
+
+- **Behaviour change:** `VoiceBrief` heads what the analysis suggests "Beyond the script (suggested)" by default
+  (#199), where it said "The analysis also suggests, beyond the script". This reaches every host that does not pass
+  `suggestedTitle`, `CharacterSide` and `Voices`' studio brief included.
+- `VoiceBrief`'s brief `description` is optional (#199): Engine's brief has none. A brief without one draws no "From
+  the script" description, as an empty one already did.
+
 ## [0.229.0] — Unreleased
 
 ### Added

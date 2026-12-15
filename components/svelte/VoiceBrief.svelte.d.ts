@@ -17,6 +17,9 @@ declare const VoiceBrief: import("svelte").Component<{
         kind: "failed";
         message: string;
     } | {
+        kind: "none";
+        message: string;
+    } | {
         kind: "ready";
         brief: {
             /**
@@ -24,9 +27,33 @@ declare const VoiceBrief: import("svelte").Component<{
              */
             speaks: boolean;
             /**
-             * What the voice is designed from, built from the script.
+             * What the voice is designed from, built from the script. Engine's brief has none.
              */
-            description: string;
+            description?: string;
+            /**
+             * What the script gives, one property row each, in this order.
+             */
+            facts?: readonly {
+                /**
+                 * The property, such as "Gender".
+                 */
+                label: string;
+                /**
+                 * Its value, as the host words it.
+                 */
+                value: string;
+                /**
+                 * The script's footing for it: "stated", "shown" or "not stated".
+                 */
+                basis?: string;
+                /**
+                 * The scenes it rests on, by number; each a link when it has an `href`.
+                 */
+                scenes?: readonly {
+                    n: number;
+                    href?: string;
+                }[];
+            }[];
             /**
              * Lines to audition a voice on, each with its scene.
              */
@@ -55,6 +82,14 @@ declare const VoiceBrief: import("svelte").Component<{
      * The first audition line shown, 0-based. 1 where the host already shows the first.
      */
     linesFrom?: number;
+    /**
+     * Shows the audition lines. Off where the host shows them elsewhere.
+     */
+    lines?: boolean;
+    /**
+     * The heading over what the analysis suggests beyond the script.
+     */
+    suggestedTitle?: string;
 }, {}, "">;
 type Props = {
     /**
@@ -70,6 +105,9 @@ type Props = {
         kind: "failed";
         message: string;
     } | {
+        kind: "none";
+        message: string;
+    } | {
         kind: "ready";
         brief: {
             /**
@@ -77,9 +115,33 @@ type Props = {
              */
             speaks: boolean;
             /**
-             * What the voice is designed from, built from the script.
+             * What the voice is designed from, built from the script. Engine's brief has none.
              */
-            description: string;
+            description?: string;
+            /**
+             * What the script gives, one property row each, in this order.
+             */
+            facts?: readonly {
+                /**
+                 * The property, such as "Gender".
+                 */
+                label: string;
+                /**
+                 * Its value, as the host words it.
+                 */
+                value: string;
+                /**
+                 * The script's footing for it: "stated", "shown" or "not stated".
+                 */
+                basis?: string;
+                /**
+                 * The scenes it rests on, by number; each a link when it has an `href`.
+                 */
+                scenes?: readonly {
+                    n: number;
+                    href?: string;
+                }[];
+            }[];
             /**
              * Lines to audition a voice on, each with its scene.
              */
@@ -108,4 +170,12 @@ type Props = {
      * The first audition line shown, 0-based. 1 where the host already shows the first.
      */
     linesFrom?: number;
+    /**
+     * Shows the audition lines. Off where the host shows them elsewhere.
+     */
+    lines?: boolean;
+    /**
+     * The heading over what the analysis suggests beyond the script.
+     */
+    suggestedTitle?: string;
 };

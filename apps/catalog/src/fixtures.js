@@ -1150,6 +1150,31 @@ const madisonDetail = {
 // The engine's voice briefs for Madison and the narrator, captured from khaosd (voice-briefs.json).
 const madisonBrief = /** @type {const} */ ({ kind: 'ready', brief: voiceBriefs.madison })
 const narratorBrief = /** @type {const} */ ({ kind: 'ready', brief: voiceBriefs.narrator })
+// KR1 (#199): Madison's brief as Engine's facts, from her captured Engine analysis
+// (engine-v0/analysis.json, `casting`), mapped the way a host maps it: each trait's value, basis and
+// scene labels, the labels numbered through the analysis's own `_scenes`. "Not stated" is the
+// value and carries no basis or scenes (design §A2.1). The scene hrefs are ILLUSTRATIVE.
+const engineCasting = engineMadison?.analysis.casting
+const engineSceneRefs = (/** @type {readonly string[] | undefined} */ labels) =>
+  (labels ?? []).map((l) => engineMadison?.analysis._scenes?.[l]?.number).filter((n) => typeof n === 'number').map((n) => ({ n, href: `#scene-${n}` }))
+const engineTrait = (/** @type {string} */ label, /** @type {{ value: string, basis?: string, scenes?: string[] } | undefined} */ t) =>
+  !t ? [] : t.value === 'not stated' ? [{ label, value: 'Not stated' }] : [{ label, value: t.value, basis: t.basis, scenes: engineSceneRefs(t.scenes) }]
+const engineFactsBrief = /** @type {const} */ ({
+  kind: 'ready',
+  brief: {
+    speaks: true,
+    facts: [
+      ...engineTrait('Gender', engineCasting?.demographics?.gender),
+      ...engineTrait('Age', engineCasting?.demographics?.age),
+      ...['register', 'pace', 'energy', 'talks'].filter((k) => engineCasting?.voice_profile?.[k]).map((k) => ({ label: k[0].toUpperCase() + k.slice(1), value: engineCasting.voice_profile[k] })),
+      ...engineTrait('Accent', engineCasting?.voice_profile?.accent),
+      ...(engineCasting?.voice?.manner ? [{ label: 'Voice', value: engineCasting.voice.manner }] : []),
+      ...(engineCasting?.voice_profile?.design_note ? [{ label: 'Design note', value: engineCasting.voice_profile.design_note }] : []),
+    ],
+    auditionLines: engineCasting?.voice_profile?.audition_lines ?? [],
+    suggested: (engineCasting?.voice_profile?.suggested ?? []).map((x) => ({ detail: x.detail, restsOn: x.rests_on })),
+  },
+})
 // Madison's inspector as Engine serves it: her item, and the item's `graph_context` for Appears with.
 const engineMadisonSide = {
   character: engineMadisonItem,
@@ -1277,6 +1302,9 @@ const characterPanes = [
       { label: 'Reading', props: { name: 'Madison', read: { kind: 'loading' } } },
       { label: 'Could not read (illustrative message)', props: { name: 'Madison', read: { kind: 'failed', message: "Madison hasn't been analysed yet. Choose Analyse Character." } } },
       { label: 'Empty', props: { name: 'Madison', read: { kind: 'ready', brief: { speaks: true, description: '', auditionLines: [], suggested: [] } } } },
+      { label: "Engine's facts: MADISON (captured analysis; scene links illustrative)", props: { name: 'MADISON', read: engineFactsBrief } },
+      { label: "Engine's facts, lines shown elsewhere (lines: false)", props: { name: 'MADISON', read: engineFactsBrief, lines: false } },
+      { label: 'No analysis (design copy)', props: { name: 'MADISON', read: { kind: 'none', message: "The story's analysis doesn't describe MADISON yet, so there's no brief. You can still audition and cast any voice." } } },
     ],
   },
   {
