@@ -1,6 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/svelte'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import CastBar from '@khaos-machine/khaotik-ui/components/svelte/CastBar.svelte'
+
+const style = readFileSync(join(import.meta.dirname, '../../../../components/svelte/CastBar.svelte'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('<style>')[1]
+const rule = (selector) => style.match(new RegExp(`${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
 const current = { voiceId: 'old', name: 'Stored name', playable: true }
 const candidate = { id: 'new', name: 'Candidate', sampleURL: 'local-test:new' }
@@ -24,19 +29,50 @@ describe('controlled CastBar (#175)', () => {
     expect(oncast).toHaveBeenCalledOnce()
   })
   it.each([
-    { candidate: undefined, reason: 'Pick a voice for Role.' },
-    { candidate: { ...candidate, id: 'old', name: 'Stored name' }, reason: "Stored name is Role's voice." },
-    { disabledReason: 'Read the cast before casting.', reason: 'Read the cast before casting.' },
-  ])('keeps the disabled Cast focusable with visible reason (%j)', async ({ reason, ...overrides }) => {
+    { candidate: undefined, reason: 'Pick a voice for Role.', line: 'Selected: none' },
+    { candidate: { ...candidate, id: 'old', name: 'Stored name' }, reason: "Stored name is Role's voice.", line: 'Stored name' },
+    { disabledReason: 'Read the cast before casting.', reason: 'Read the cast before casting.', line: 'Read the cast before casting.' },
+  ])('keeps the disabled Cast focusable, its reason on hover and as its description (%j)', async ({ reason, line, ...overrides }) => {
     const oncast = vi.fn()
-    render(CastBar, { props: { role: 'Role', current, candidate, oncast, ...overrides } })
+    const { container } = render(CastBar, { props: { role: 'Role', current, candidate, oncast, ...overrides } })
     const cast = screen.getByRole('button', { name: /^Cast Role/ })
     expect(cast).toHaveAttribute('aria-disabled', 'true')
     expect(cast).not.toHaveAttribute('disabled')
     expect(cast.tabIndex).toBe(0)
     expect(cast).toHaveAccessibleDescription(reason)
-    expect(screen.getByText(reason)).toBeVisible()
+    expect(cast).toHaveAttribute('title', reason)
+    expect(container.querySelector('.cast-bar__note')).toHaveTextContent(line)
     await fireEvent.click(cast); expect(oncast).not.toHaveBeenCalled()
+  })
+  it('always draws the one note line (#282): "Selected: none", the name, then the pending and host messages', async () => {
+    const { container, rerender } = render(CastBar, { props: { role: 'Role', current, oncast: vi.fn() } })
+    const line = container.querySelector('.cast-bar__note')
+    expect(line).toHaveTextContent(/^Selected: none$/)
+    await rerender({ candidate })
+    expect(container.querySelector('.cast-bar__note')).toBe(line)
+    expect(line).toHaveTextContent(/^Candidate$/)
+    const cast = screen.getByRole('button', { name: 'Cast Role as Candidate' })
+    expect(cast).not.toHaveAttribute('aria-disabled')
+    expect(cast).toHaveAttribute('title', 'Cast Role as Candidate')
+    await rerender({ pending: true })
+    expect(container.querySelector('.cast-bar__note')).toBe(line)
+    expect(line).toHaveTextContent('Casting Role as Candidate…')
+    await rerender({ pending: false, current: { voiceId: 'new', name: 'Candidate', playable: true }, note: { tone: 'success', text: 'Role is cast as Candidate.' } })
+    expect(container.querySelector('.cast-bar__note')).toBe(line)
+    expect(line).toHaveTextContent('Role is cast as Candidate.')
+  })
+  it('holds one height: a single-line note at a fixed height, a row that never wraps, and nothing that moves (#282)', () => {
+    expect(rule('.cast-bar__note')).toMatch(/(^|;)\s*height:/)
+    expect(rule('.cast-bar__note')).toMatch(/flex-wrap:\s*nowrap/)
+    expect(rule('.cast-bar__note')).not.toMatch(/overflow-wrap/)
+    expect(rule('.cast-bar__row')).toMatch(/flex-wrap:\s*nowrap/)
+    expect(style).toMatch(/text-overflow:\s*ellipsis/)
+    expect(style).not.toMatch(/transition|animation/)
+  })
+  it('labels the "···" overflow', () => {
+    render(CastBar, { props: { role: 'Role', current, candidate, onuncast: vi.fn() } })
+    const more = screen.getByRole('button', { name: 'More casting actions' })
+    expect(more).toHaveAttribute('title', 'More casting actions')
   })
   it('hides remove unless supplied, and never optimistically removes a confirmed voice', async () => {
     const onuncast = vi.fn()

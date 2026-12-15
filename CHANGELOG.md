@@ -18,6 +18,23 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.232.0] — Unreleased
+
+### Changed
+
+- `CastBar` always draws its note line, one line at one height (#282). With no candidate it reads "Selected: none",
+  with a candidate it shows the candidate's name, and a pending cast or the host's `note` or `disabledReason` takes
+  the same line. The row no longer wraps: the role, the voice names and the Cast label truncate, each with a tooltip.
+  The bar's height no longer changes on a selection, a play or a cast, and nothing in it transitions.
+- **Visible change:** the reasons the bar derives itself, "Pick a voice for {role}." and "{name} is {role}'s voice.",
+  are no longer drawn on the note line. They are the Cast button's tooltip and its accessible description. A host's
+  `disabledReason` and `note` are still drawn. The note line now takes space in every state, so a bar with no message
+  is one line taller than before.
+
+### Added
+
+- `CastBar`'s Cast button carries a `title`: the reason it is unavailable, otherwise its full label.
+
 ## [0.231.0] — Unreleased
 
 ### Added

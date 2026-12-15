@@ -2681,10 +2681,11 @@ export const fixtures = [
   },
   {
     id: 'cast-bar', name: 'CastBar', kind: 'component', section: 'screens', group: 'storyCast', component: CastBar,
-    emptyNotApplicable: 'A bar describes one selected role; no selection is shown with no candidate.',
+    emptyNotApplicable: 'A bar describes one selected role; with no candidate its note line reads "Selected: none".',
     examples: [
       { label: 'Current and candidate (illustrative; khaosd voices)', props: { role: engineCharacterRows[0]?.name, current: castVoice ?? 'unknown', candidate: voicesData[1] } },
       { label: 'No candidate', props: { role: engineCharacterRows[0]?.name, current: 'unknown' } },
+      { label: 'Casting: the note line holds the bar at one height (illustrative state)', props: { role: engineCharacterRows[0]?.name, current: castVoice ?? 'unknown', candidate: voicesData[1], pending: true } },
     ],
   },
   {
