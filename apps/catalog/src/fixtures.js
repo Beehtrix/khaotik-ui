@@ -3180,12 +3180,16 @@ export const fixtures = [
   },
   {
     // Khaos Cloud's sign-in and account screens. No khaosd data feeds these, so
-    // the values are empty and the error and hint text is ILLUSTRATIVE STATE (D62).
+    // the email values are empty and the error and hint text is ILLUSTRATIVE STATE (D62).
+    // The disabled and readonly examples use the project name already captured in
+    // FormSheet's Rename example (#260).
     id: 'text-field', name: 'TextField', kind: 'component', section: 'components', group: 'fields', component: TextField,
     examples: [
       { label: 'Email', props: { label: 'Email', type: 'email', name: 'email', autocomplete: 'email', required: true, value: '' } },
       { label: 'With hint', props: { label: 'Display name', name: 'name', autocomplete: 'nickname', hint: 'Shown to collaborators on shared projects.', value: '' } },
       { label: 'Invalid', props: { label: 'Email', type: 'email', name: 'email', autocomplete: 'email', required: true, value: 'k@', error: 'Enter a full email address.' } },
+      { label: 'Disabled while saving', props: { label: 'Name', name: 'name', value: 'Broken in Four Places', disabled: true } },
+      { label: 'Read-only', props: { label: 'Name', name: 'name', value: 'Broken in Four Places', readonly: true } },
     ],
   },
   {

@@ -29,6 +29,14 @@ declare const TextField: import("svelte").Component<{
      */
     required?: boolean;
     /**
+     * Renders `aria-disabled="true"`, stays focusable, accepts no edits, and never calls `oninput`.
+     */
+    disabled?: boolean;
+    /**
+     * Sets the native `readonly` attribute: focusable, text selectable, no edits, and never calls `oninput`.
+     */
+    readonly?: boolean;
+    /**
      * Help text under the input, linked by `aria-describedby`.
      */
     hint?: string;
@@ -37,7 +45,7 @@ declare const TextField: import("svelte").Component<{
      */
     error?: string;
     /**
-     * Called with the new text on every input.
+     * Called with the new text on every input, unless disabled or readonly.
      */
     oninput?: (value: string) => void;
 }, {}, "">;
@@ -67,6 +75,14 @@ type Props = {
      */
     required?: boolean;
     /**
+     * Renders `aria-disabled="true"`, stays focusable, accepts no edits, and never calls `oninput`.
+     */
+    disabled?: boolean;
+    /**
+     * Sets the native `readonly` attribute: focusable, text selectable, no edits, and never calls `oninput`.
+     */
+    readonly?: boolean;
+    /**
      * Help text under the input, linked by `aria-describedby`.
      */
     hint?: string;
@@ -75,7 +91,7 @@ type Props = {
      */
     error?: string;
     /**
-     * Called with the new text on every input.
+     * Called with the new text on every input, unless disabled or readonly.
      */
     oninput?: (value: string) => void;
 };

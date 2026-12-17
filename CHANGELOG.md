@@ -18,6 +18,12 @@ D59's shipped `.d.ts` had never reached the client. That sentence is history,
 not a description of a live consumer; `khaos-app/package.json` holds its
 current pin.
 
+## [0.233.0] — Unreleased
+
+### Added
+
+- `TextField` takes `disabled` and `readonly` (#260). `disabled` renders `aria-disabled="true"` and stays in the Tab order; `readonly` sets the native `readonly` attribute. Both refuse edits and never call `oninput`. The catalog shows both states.
+
 ## [0.232.0] — Unreleased
 
 ### Changed

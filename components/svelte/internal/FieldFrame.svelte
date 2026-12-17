@@ -110,4 +110,17 @@
   :global(.kfield__text:focus) {
     outline: none;
   }
+
+  :global(.kfield__box[data-disabled]) {
+    background: var(--surface-base);
+  }
+
+  :global(.kfield__box[data-disabled] .kfield__text) {
+    color: var(--text-secondary);
+    cursor: default;
+  }
+
+  :global(.kfield__box[data-readonly] .kfield__text) {
+    cursor: default;
+  }
 </style>

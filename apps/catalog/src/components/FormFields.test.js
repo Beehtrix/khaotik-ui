@@ -55,6 +55,51 @@ describe('TextField', () => {
     await fireEvent.input(screen.getByLabelText('Email'), { target: { value: 'k@khaos' } })
     expect(oninput).toHaveBeenCalledWith('k@khaos')
   })
+
+  it('stays focusable and announces disabled with aria-disabled, never the native attribute', () => {
+    render(TextField, { props: { label: 'Name', value: 'Saved name', disabled: true } })
+    const input = screen.getByLabelText('Name')
+    expect(input).toHaveAttribute('aria-disabled', 'true')
+    expect(input).not.toHaveAttribute('disabled')
+    expect(input.disabled).toBe(false)
+    input.focus()
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('refuses edits on a disabled field and never calls oninput', async () => {
+    const user = userEvent.setup()
+    const oninput = vi.fn()
+    render(TextField, { props: { label: 'Name', value: 'Saved name', disabled: true, oninput } })
+    const input = screen.getByLabelText('Name')
+    await user.type(input, ' plus typing')
+    expect(input.value).toBe('Saved name')
+    await fireEvent.input(input, { target: { value: 'changed' } })
+    expect(input.value).toBe('Saved name')
+    expect(oninput).not.toHaveBeenCalled()
+  })
+
+  it('renders the native readonly attribute, keeps focus and refuses edits', async () => {
+    const user = userEvent.setup()
+    const oninput = vi.fn()
+    render(TextField, { props: { label: 'Name', value: 'Saved name', readonly: true, oninput } })
+    const input = screen.getByLabelText('Name')
+    expect(input).toHaveAttribute('readonly')
+    expect(input).not.toHaveAttribute('aria-disabled')
+    input.focus()
+    expect(document.activeElement).toBe(input)
+    await user.type(input, ' plus typing')
+    expect(input.value).toBe('Saved name')
+    await fireEvent.input(input, { target: { value: 'changed' } })
+    expect(input.value).toBe('Saved name')
+    expect(oninput).not.toHaveBeenCalled()
+  })
+
+  it('still reports edits when neither disabled nor readonly', async () => {
+    const oninput = vi.fn()
+    render(TextField, { props: { label: 'Name', value: 'Old', oninput } })
+    await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'New' } })
+    expect(oninput).toHaveBeenCalledWith('New')
+  })
 })
 
 describe('TextAreaField', () => {
